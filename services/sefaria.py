@@ -10,6 +10,7 @@ from parsing import (
     find_requested_book,
     format_numbered_verse_text,
 )
+from services.common import build_passage_result
 from state import (
     DEFAULT_BIBLE_VERSION,
     EMPTY,
@@ -124,6 +125,23 @@ def normalize_sefaria_passage_reference(passage: str, version: str) -> str:
     return re.sub(r"^.+?(?=\s+\d)", index_title, normalized, count=1)
 
 
+def _format_passage_result(
+    reference: str,
+    value,
+    version: str,
+    inline_details: bool,
+) -> str | InlinePassageResult:
+    text_parts = _format_text_parts(reference, value)
+    if not text_parts:
+        return EMPTY
+    return build_passage_result(
+        build_passage_header(reference, version),
+        text_parts,
+        result_id=f"{reference}/{version}",
+        inline_details=inline_details,
+    )
+
+
 def parse_passage_payload(
     payload: dict,
     version: str = DEFAULT_BIBLE_VERSION,
@@ -137,23 +155,8 @@ def parse_passage_payload(
     reference_prefix = SEFARIA_REFERENCE_PREFIX_BY_VERSION.get(version.upper())
     if reference_prefix is not None:
         reference = reference.removeprefix(reference_prefix)
-    text_parts = _format_text_parts(reference, versions[0].get("text"))
-    if not text_parts:
-        return EMPTY
-
-    header = build_passage_header(reference, version)
-    final_text = "\n\n".join([header, *text_parts]).strip()
-
-    if not inline_details:
-        return final_text
-
-    content = " ".join(final_text.split())
-    description = f"{content[:150]}..." if len(content) > 153 else content
-    return InlinePassageResult(
-        passage=final_text,
-        result_id=f"{reference}/{version}",
-        title=header,
-        description=description,
+    return _format_passage_result(
+        reference, versions[0].get("text"), version, inline_details
     )
 
 
@@ -163,24 +166,7 @@ def parse_v1_he_passage_payload(
     inline_details: bool = False,
 ) -> str | InlinePassageResult:
     reference = str(payload.get("ref") or "").strip() or "Requested passage"
-    text_parts = _format_text_parts(reference, payload.get("he"))
-    if not text_parts:
-        return EMPTY
-
-    header = build_passage_header(reference, version)
-    final_text = "\n\n".join([header, *text_parts]).strip()
-
-    if not inline_details:
-        return final_text
-
-    content = " ".join(final_text.split())
-    description = f"{content[:150]}..." if len(content) > 153 else content
-    return InlinePassageResult(
-        passage=final_text,
-        result_id=f"{reference}/{version}",
-        title=header,
-        description=description,
-    )
+    return _format_passage_result(reference, payload.get("he"), version, inline_details)
 
 
 def parse_v1_text_passage_payload(
@@ -189,23 +175,8 @@ def parse_v1_text_passage_payload(
     inline_details: bool = False,
 ) -> str | InlinePassageResult:
     reference = str(payload.get("ref") or "").strip() or "Requested passage"
-    text_parts = _format_text_parts(reference, payload.get("text"))
-    if not text_parts:
-        return EMPTY
-
-    header = build_passage_header(reference, version)
-    final_text = "\n\n".join([header, *text_parts]).strip()
-
-    if not inline_details:
-        return final_text
-
-    content = " ".join(final_text.split())
-    description = f"{content[:150]}..." if len(content) > 153 else content
-    return InlinePassageResult(
-        passage=final_text,
-        result_id=f"{reference}/{version}",
-        title=header,
-        description=description,
+    return _format_passage_result(
+        reference, payload.get("text"), version, inline_details
     )
 
 

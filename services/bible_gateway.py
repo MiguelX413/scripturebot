@@ -5,6 +5,8 @@ from urllib.parse import quote
 
 from bs4 import BeautifulSoup
 
+from services.common import build_passage_result
+
 try:
     httpx: Any = import_module("httpx")
 except (
@@ -90,13 +92,6 @@ def parse_passage_html(
         if text:
             blocks.append(text)
 
-    final_text = "\n\n".join(blocks).strip()
-    if not final_text:
-        return EMPTY
-
-    if not inline_details:
-        return final_text
-
     osis_start = html.find('data-osis="')
     result_id = f"{title}/{version}"
     if osis_start != -1:
@@ -105,13 +100,11 @@ def parse_passage_html(
         if osis_end != -1:
             result_id = f"{html[osis_start:osis_end]}/{version}"
 
-    content = " ".join(final_text.split())
-    description = f"{content[:150]}..." if len(content) > 153 else content
-    return InlinePassageResult(
-        passage=final_text,
+    return build_passage_result(
+        header,
+        blocks[1:],
         result_id=result_id,
-        title=header,
-        description=description,
+        inline_details=inline_details,
     )
 
 

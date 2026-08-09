@@ -15,6 +15,7 @@ from parsing import (
     superscript_leading_verse_numbers,
     to_sup,
 )
+from services.common import build_passage_result
 from state import DEFAULT_BIBLE_VERSION, EMPTY, InlinePassageResult
 from versions import (
     BookData,
@@ -404,21 +405,16 @@ def format_local_passage_entry(
 
     header = build_passage_header(title, version)
     passage_body = _join_local_passage_blocks(text_parts)
-    final_text = f"{header}\n\n{passage_body}".strip()
-    if not inline_details:
-        return final_text
-
     inline_description = (
         str(description).strip()
         if isinstance(description, str) and description.strip()
-        else " ".join(final_text.split())[:150]
+        else " ".join(f"{header} {passage_body}".split())[:150]
     )
-    if len(inline_description) > 153:
-        inline_description = f"{inline_description[:150]}..."
-    return InlinePassageResult(
-        passage=final_text,
+    return build_passage_result(
+        header,
+        [passage_body],
         result_id=f"{title}/{version}",
-        title=header,
+        inline_details=inline_details,
         description=inline_description,
     )
 

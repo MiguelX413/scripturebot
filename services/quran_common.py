@@ -8,6 +8,7 @@ from quran import (
     format_quran_reference,
     quran_surah_display_name,
 )
+from services.common import build_inline_passage_result
 from state import EMPTY, InlinePassageResult
 
 HTML_TAG_RE = re.compile(r"<[^>]+>")
@@ -79,12 +80,9 @@ def build_inline_result(
     version: str,
     header_url: str | None,
 ) -> InlinePassageResult:
-    content = " ".join(final_text.split())
-    description = f"{content[:150]}..." if len(content) > 153 else content
-    return InlinePassageResult(
-        passage=final_text,
+    return build_inline_passage_result(
+        final_text,
         result_id=f"quran/{format_quran_machine_reference(reference)}/{version}",
         title=format_quran_reference(reference, version),
-        description=description,
         header_url=header_url,
     )

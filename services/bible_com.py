@@ -15,6 +15,7 @@ from parsing import (
     format_numbered_verse_text,
     superscript_leading_verse_numbers,
 )
+from services.common import build_passage_result
 from state import (
     DEFAULT_BIBLE_VERSION,
     EMPTY,
@@ -418,15 +419,9 @@ class BibleComClient:
             return EMPTY
 
         header = build_passage_header(passage, version)
-        final_text = "\n\n".join([header, *blocks]).strip()
-        if not inline_details:
-            return final_text
-
-        content = " ".join(final_text.split())
-        description = f"{content[:150]}..." if len(content) > 153 else content
-        return InlinePassageResult(
-            passage=final_text,
+        return build_passage_result(
+            header,
+            blocks,
             result_id=f"{passage}/{version}",
-            title=header,
-            description=description,
+            inline_details=inline_details,
         )

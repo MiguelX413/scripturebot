@@ -11,6 +11,7 @@ from parsing import (
     format_numbered_verse_text,
     normalize_display_reference,
 )
+from services.common import build_inline_passage_result, build_passage_result
 from state import EMPTY, REQUEST_TIMEOUT_SECONDS, InlinePassageResult
 from versions import VERSION_SUPPORTED_BOOK_SLUGS, resolve_version_code
 
@@ -347,17 +348,11 @@ def parse_passage_html(
         return EMPTY
 
     header = build_passage_header(format_reference_title(reference), version)
-    final_text = "\n\n".join([header, *selected_lines]).strip()
-    if not inline_details:
-        return final_text
-
-    content = " ".join(final_text.split())
-    description = f"{content[:150]}..." if len(content) > 153 else content
-    return InlinePassageResult(
-        passage=final_text,
+    return build_passage_result(
+        header,
+        selected_lines,
         result_id=f"{reference.book.slug}.{reference.start_chapter}/{version}",
-        title=header,
-        description=description,
+        inline_details=inline_details,
     )
 
 
@@ -459,12 +454,8 @@ class LdsScripturesClient:
 
         if not inline_details:
             return result_text
-
-        content = " ".join(result_text.split())
-        description = f"{content[:150]}..." if len(content) > 153 else content
-        return InlinePassageResult(
-            passage=result_text,
+        return build_inline_passage_result(
+            result_text,
             result_id=f"{reference.book.slug}.{reference.start_chapter}/{version}",
             title=build_passage_header(format_reference_title(reference), version),
-            description=description,
         )
