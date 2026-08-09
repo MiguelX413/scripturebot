@@ -504,6 +504,7 @@ class LocalBibleClient:
         title = raw_data.get("title")
         slug = raw_data.get("slug")
         aliases = raw_data.get("aliases")
+        display_title = raw_data.get("display_title")
         source_url = raw_data.get("source_url")
         chapters = raw_data.get("chapters")
         passages = raw_data.get("passages")
@@ -514,6 +515,10 @@ class LocalBibleClient:
             or not slug.strip()
             or not isinstance(aliases, list)
             or not all(isinstance(alias, str) and alias.strip() for alias in aliases)
+            or (
+                display_title is not None
+                and (not isinstance(display_title, str) or not display_title.strip())
+            )
             or (
                 source_url is not None
                 and (not isinstance(source_url, str) or not source_url.strip())
@@ -546,6 +551,8 @@ class LocalBibleClient:
             "slug": slug.strip().lower(),
             "aliases": tuple(alias.strip() for alias in aliases),
         }
+        if isinstance(display_title, str) and display_title.strip():
+            book["display_title"] = display_title.strip()
         if isinstance(source_url, str) and source_url.strip():
             book["source_url"] = source_url.strip()
 
@@ -574,6 +581,11 @@ class LocalBibleClient:
                     "Conflicting offline book metadata for "
                     f"{metadata.version_code}/{book['slug']}"
                 )
+            if existing.get("display_title") != book.get("display_title"):
+                raise ValueError(
+                    "Conflicting offline book display titles for "
+                    f"{metadata.version_code}/{book['slug']}"
+                )
             if existing.get("source_url") != book.get("source_url"):
                 raise ValueError(
                     "Conflicting offline book URLs for "
@@ -584,6 +596,8 @@ class LocalBibleClient:
                 "slug": book["slug"],
                 "aliases": tuple(dict.fromkeys(existing["aliases"] + book["aliases"])),
             }
+            if "display_title" in book:
+                merged["display_title"] = book["display_title"]
             if "source_url" in book:
                 merged["source_url"] = book["source_url"]
             books_by_slug[book["slug"]] = merged
@@ -724,6 +738,26 @@ class LocalBibleClient:
         self._cache[version_code] = structured_entries
         return structured_entries
 
+    def _display_reference(self, passage: str, version: str, reference: str) -> str:
+        requested_book = find_requested_book(passage)
+        if requested_book is None:
+            return reference
+        requested_slug, _ = requested_book
+        for metadata in self._books_by_version.get(version.upper(), ()):
+            book = metadata.book
+            if book["slug"] != requested_slug:
+                continue
+            display_title = book.get("display_title")
+            canonical_title = book["title"]
+            if not display_title:
+                return reference
+            if reference == canonical_title:
+                return display_title
+            if reference.startswith(f"{canonical_title} "):
+                return f"{display_title}{reference[len(canonical_title) :]}"
+            return reference
+        return reference
+
     async def get_passage(
         self,
         passage: str,
@@ -744,11 +778,13 @@ class LocalBibleClient:
             if composed is None:
                 return EMPTY
             reference, text_parts = composed
+            reference = self._display_reference(passage, version, reference)
             return format_local_passage_entry(
                 reference, text_parts, version=version, inline_details=inline_details
             )
 
         reference, value = entry
+        reference = self._display_reference(passage, version, reference)
         return format_local_passage_entry(
             reference, value, version=version, inline_details=inline_details
         )

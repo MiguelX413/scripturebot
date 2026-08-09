@@ -30,6 +30,7 @@ class WorkSpec:
     single_chapter: bool = False
     psalm_headings: bool = False
     table_column: int | None = None
+    display_title: str | None = None
 
 
 @dataclass(frozen=True)
@@ -336,6 +337,49 @@ WORKS = (
     ),
 )
 
+NETS_DISPLAY_TITLES = {
+    "leviticus": "Leuitikon",
+    "deuteronomy": "Deuteronomion",
+    "joshua": "Iesous",
+    "ruth": "Routh",
+    "1samuel": "1 Reigns",
+    "2samuel": "2 Reigns",
+    "1kings": "3 Reigns",
+    "2kings": "4 Reigns",
+    "1chronicles": "1 Supplements",
+    "2chronicles": "2 Supplements",
+    "judith": "Ioudith",
+    "1maccabees": "1 Makkabees",
+    "2maccabees": "2 Makkabees",
+    "3maccabees": "3 Makkabees",
+    "4maccabees": "4 Makkabees",
+    "prayerofmanasseh": "Prayer of Manasses",
+    "ecclesiastes": "Ecclesiast",
+    "songofsolomon": "Song of Songs",
+    "job": "Iob",
+    "wisdom": "Wisdom of Salomon",
+    "sirach": "Wisdom of Iesous son of Sirach",
+    "psalmsofsolomon": "Psalms of Salomon",
+    "hosea": "Hosee",
+    "micah": "Michaias",
+    "joel": "Ioel",
+    "obadiah": "Abdias",
+    "jonah": "Ionas",
+    "nahum": "Naoum",
+    "habakkuk": "Habbakoum",
+    "zephaniah": "Sophonias",
+    "haggai": "Haggaios",
+    "zechariah": "Zacharias",
+    "malachi": "Malachias",
+    "isaiah": "Esaias",
+    "jeremiah": "Ieremias",
+    "baruch": "Barouch",
+    "letterofjeremiah": "Letter of Ieremias",
+    "ezekiel": "Iezekiel",
+    "susanna": "Sousanna",
+    "susannatheodotion": "Sousanna Theodotion",
+}
+
 
 def clean_heading(element: Tag) -> str:
     return " ".join(element.get_text(" ", strip=True).split())
@@ -566,6 +610,8 @@ def book_payload(
 ) -> dict[str, object]:
     return {
         "title": spec.title,
+        "display_title": spec.display_title
+        or NETS_DISPLAY_TITLES.get(spec.slug, spec.title),
         "slug": spec.slug,
         "aliases": list(spec.aliases),
         "chapters": chapters,

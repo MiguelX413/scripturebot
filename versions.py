@@ -9,6 +9,7 @@ class BookData(TypedDict):
     title: str
     slug: str
     aliases: tuple[str, ...]
+    display_title: NotRequired[str]
     source_url: NotRequired[str]
 
 

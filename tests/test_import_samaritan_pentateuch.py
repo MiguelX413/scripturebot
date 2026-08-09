@@ -89,6 +89,8 @@ class ImportSamaritanPentateuchTests(unittest.TestCase):
                 "https://doi.org/10.5281/zenodo.7734632",
                 genesis_data["source_url"],
             )
+            self.assertEqual("ࠁࠓࠀࠔࠉࠕ", genesis_data["display_title"])
+            self.assertEqual("בראשית", square_genesis_data["display_title"])
             self.assertEqual("ࠀࠁ", genesis_data["chapters"][1]["verses"][1])
             self.assertEqual("אב", square_genesis_data["chapters"][1]["verses"][1])
 

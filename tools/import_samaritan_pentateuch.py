@@ -50,6 +50,7 @@ SQUARE_TO_SAMARITAN = str.maketrans(
 @dataclass(frozen=True)
 class BookSpec:
     title: str
+    display_title: str
     slug: str
     aliases: tuple[str, ...]
 
@@ -72,11 +73,11 @@ class DownloadedDataset:
 BOOKS = {
     spec.title: spec
     for spec in (
-        BookSpec("Genesis", "genesis", ("genesis", "gen")),
-        BookSpec("Exodus", "exodus", ("exodus", "exod", "exo")),
-        BookSpec("Leviticus", "leviticus", ("leviticus", "lev")),
-        BookSpec("Numbers", "numbers", ("numbers", "num")),
-        BookSpec("Deuteronomy", "deuteronomy", ("deuteronomy", "deut")),
+        BookSpec("Genesis", "בראשית", "genesis", ("genesis", "gen")),
+        BookSpec("Exodus", "שמות", "exodus", ("exodus", "exod", "exo")),
+        BookSpec("Leviticus", "ויקרא", "leviticus", ("leviticus", "lev")),
+        BookSpec("Numbers", "במדבר", "numbers", ("numbers", "num")),
+        BookSpec("Deuteronomy", "דברים", "deuteronomy", ("deuteronomy", "deut")),
     )
 }
 
@@ -411,6 +412,11 @@ def _write_version(
                 {
                     "aliases": list(spec.aliases),
                     "chapters": _chapter_payload(chapters),
+                    "display_title": (
+                        square_to_samaritan(spec.display_title)
+                        if use_samaritan_script
+                        else spec.display_title
+                    ),
                     "slug": spec.slug,
                     "source_url": source_url,
                     "title": spec.title,

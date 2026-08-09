@@ -146,6 +146,43 @@ class LocalBibleTests(unittest.IsolatedAsyncioTestCase):
             result = await client.get_passage("John 3:16", "NIV")
             self.assertEqual(EMPTY, result)
 
+    async def test_local_client_uses_display_title_without_changing_lookup(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            base_path = Path(tmp_dir)
+            (base_path / "LOSP" / "books").mkdir(parents=True)
+            (base_path / "LOSP" / "version.json").write_text(
+                json.dumps(
+                    {
+                        "code": "LOSP",
+                        "name": "Synthetic Samaritan Pentateuch",
+                        "language": "SMP",
+                        "system": "bible",
+                        "aliases": [],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (base_path / "LOSP" / "books" / "genesis.json").write_text(
+                json.dumps(
+                    {
+                        "title": "Genesis",
+                        "display_title": "ࠁࠓࠀࠔࠉࠕ",
+                        "slug": "genesis",
+                        "aliases": ["genesis", "gen"],
+                        "chapters": [
+                            None,
+                            structured_chapter("Synthetic first verse."),
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            client = LocalBibleClient(base_path)
+
+            result = await client.get_passage("Genesis 1:1", "LOSP")
+
+            self.assertEqual("ࠁࠓࠀࠔࠉࠕ 1:1 LOSP\n\n1 Synthetic first verse.", result)
+
     async def test_local_client_composes_same_chapter_ranges_from_verse_entries(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             base_path = Path(tmp_dir)

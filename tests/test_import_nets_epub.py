@@ -3,12 +3,21 @@ import unittest
 from tools.import_nets_epub import (
     ExtractedWork,
     WorkSpec,
+    book_payload,
     build_chapters,
     extract_work_from_html,
 )
 
 
 class ImportNetsEpubTests(unittest.TestCase):
+    def test_book_payload_uses_nets_display_title(self):
+        spec = WorkSpec("Leviticus", "leviticus", ("leviticus",), ("sample.html",))
+
+        payload = book_payload(spec, [None])
+
+        self.assertEqual("Leviticus", payload["title"])
+        self.assertEqual("Leuitikon", payload["display_title"])
+
     def test_extracts_chapters_and_inline_verse_markers(self):
         html = """
         <html><body>
