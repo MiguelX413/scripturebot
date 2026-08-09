@@ -1,11 +1,10 @@
 import logging
 import time
 import unicodedata
-from importlib import import_module
-from typing import Any
 
 from quran import parse_quran_reference
 from services.alquran_cloud import AlQuranCloudClient, build_quran_passage_url
+from services.http import HttpService, httpx
 from services.quran_common import (
     build_inline_result,
     build_quran_passage_text,
@@ -15,16 +14,9 @@ from services.quran_common import (
 from state import (
     DEFAULT_QURAN_VERSION,
     EMPTY,
-    REQUEST_TIMEOUT_SECONDS,
     InlinePassageResult,
 )
 from versions import get_qf_translation_hints, get_qf_translation_id
-
-try:
-    httpx: Any = import_module("httpx")
-except ImportError:  # pragma: no cover - exercised only in dependency-missing envs
-    httpx = None
-
 
 AUTH_BASE_BY_ENV = {
     "prelive": "https://prelive-oauth2.quran.foundation",
@@ -83,7 +75,7 @@ def _extract_translation_text(verse: dict[str, object]) -> str:
     return clean_quran_translation_text(text)
 
 
-class QuranFoundationClient:
+class QuranFoundationClient(HttpService):
     def __init__(
         self,
         *,
@@ -93,18 +85,11 @@ class QuranFoundationClient:
         fallback_client: AlQuranCloudClient | None = None,
         client=None,
     ):
-        if httpx is None:
-            raise RuntimeError("httpx is required to use QuranFoundationClient.")
+        super().__init__(client)
         self._env = _resolve_qf_env(env)
         self._client_id = client_id
         self._client_secret = client_secret
         self._fallback_client = fallback_client
-        self._owns_client = client is None
-        self._client = client or httpx.AsyncClient(
-            timeout=REQUEST_TIMEOUT_SECONDS,
-            follow_redirects=True,
-            headers={"User-Agent": "scripturebot/1.0"},
-        )
         self._access_token: str | None = None
         self._access_token_expires_at: float = 0.0
         self._translation_catalog: list[dict[str, object]] | None = None
@@ -116,8 +101,7 @@ class QuranFoundationClient:
         return await self._load_translation_catalog() is not None
 
     async def close(self) -> None:
-        if self._owns_client:
-            await self._client.aclose()
+        await super().close()
         if self._fallback_client is not None:
             await self._fallback_client.close()
 

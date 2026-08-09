@@ -5,7 +5,7 @@ import subprocess
 import time
 from collections.abc import Sequence
 from functools import lru_cache
-from typing import Any
+from typing import Any, cast
 
 from scriptures import extract as extract_refs
 from telegram import (
@@ -55,6 +55,7 @@ from quran import QuranReference
 from services.alquran_cloud import build_quran_passage_url
 from services.bible_com import build_bible_com_passage_url
 from services.bible_gateway import build_bible_gateway_passage_url
+from services.http import PASSAGE_CLIENTS_KEY, PassageClientRegistry, SearchClient
 from services.lds_scriptures import build_lds_passage_url
 from services.local_bible import get_local_passage_url
 from services.sefaria import build_sefaria_passage_url, resolve_sefaria_version_query
@@ -611,7 +612,8 @@ async def fetch_passage(
     *,
     inline_details: bool = False,
 ):
-    local_client = context.application.bot_data.get("local_bible_client")
+    clients: PassageClientRegistry = context.application.bot_data[PASSAGE_CLIENTS_KEY]
+    local_client = clients.get(VersionProvider.LOCAL)
     config: BotConfig = context.application.bot_data["config"]
     if local_client is not None:
         local_response = await local_client.get_passage(
@@ -623,23 +625,17 @@ async def fetch_passage(
             return local_response
 
     provider = get_version_provider(version)
-    if provider is VersionProvider.SEFARIA:
-        client = context.application.bot_data["sefaria_client"]
-    elif provider is VersionProvider.BIBLE_COM:
-        client = context.application.bot_data["bible_com_client"]
-    elif provider is VersionProvider.QURAN:
-        client = context.application.bot_data["quran_client"]
-    elif provider is VersionProvider.LDS:
-        client = context.application.bot_data["lds_client"]
-    else:
-        client = context.application.bot_data["bible_client"]
+    if provider is None or provider is VersionProvider.LOCAL:
+        provider = VersionProvider.BIBLE_GATEWAY
+    client = clients[provider]
     return await client.get_passage(passage, version, inline_details=inline_details)
 
 
 async def fetch_search_results(
     context: ContextTypes.DEFAULT_TYPE, term: str, start: int = 0
 ):
-    client = context.application.bot_data["bible_client"]
+    clients: PassageClientRegistry = context.application.bot_data[PASSAGE_CLIENTS_KEY]
+    client = cast(SearchClient, clients[VersionProvider.BIBLE_GATEWAY])
     return await client.get_search_results(term, start=start)
 
 

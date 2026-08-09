@@ -1,10 +1,7 @@
 import json
-import logging
 import re
 from dataclasses import dataclass
 from html import unescape
-from importlib import import_module
-from typing import Any
 
 from bs4 import BeautifulSoup
 
@@ -16,18 +13,12 @@ from parsing import (
     superscript_leading_verse_numbers,
 )
 from services.common import build_passage_result
+from services.http import HttpService
 from state import (
     DEFAULT_BIBLE_VERSION,
     EMPTY,
-    REQUEST_TIMEOUT_SECONDS,
     InlinePassageResult,
 )
-
-try:
-    httpx: Any = import_module("httpx")
-except ImportError:  # pragma: no cover - exercised only in dependency-missing envs
-    httpx = None
-
 
 _BIBLE_COM_API_BASE_URL = "https://www.bible.com/bible"
 _BIBLE_COM_PUBLIC_BASE_URL = "https://bible.com/bible"
@@ -353,30 +344,7 @@ def parse_chapter_content(
     return blocks
 
 
-class BibleComClient:
-    def __init__(self, client=None):
-        if httpx is None:
-            raise RuntimeError("httpx is required to use BibleComClient.")
-        self._owns_client = client is None
-        self._client = client or httpx.AsyncClient(
-            timeout=REQUEST_TIMEOUT_SECONDS,
-            follow_redirects=True,
-            headers={"User-Agent": "scripturebot/1.0"},
-        )
-
-    async def close(self) -> None:
-        if self._owns_client:
-            await self._client.aclose()
-
-    async def fetch_text(self, url: str) -> str | None:
-        try:
-            response = await self._client.get(url)
-            response.raise_for_status()
-            return response.text
-        except httpx.HTTPError as exc:
-            logging.warning("Error fetching %s: %s", url, exc)
-            return None
-
+class BibleComClient(HttpService):
     async def get_passage(
         self,
         passage: str,

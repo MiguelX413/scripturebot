@@ -1,8 +1,5 @@
-import logging
 import re
 from dataclasses import dataclass
-from importlib import import_module
-from typing import Any
 
 from bs4 import BeautifulSoup
 
@@ -12,14 +9,9 @@ from parsing import (
     normalize_display_reference,
 )
 from services.common import build_inline_passage_result, build_passage_result
-from state import EMPTY, REQUEST_TIMEOUT_SECONDS, InlinePassageResult
+from services.http import HttpService
+from state import EMPTY, InlinePassageResult
 from versions import VERSION_SUPPORTED_BOOK_SLUGS, resolve_version_code
-
-try:
-    httpx: Any = import_module("httpx")
-except ImportError:  # pragma: no cover - exercised only in dependency-missing envs
-    httpx = None
-
 
 _LDS_SCRIPTURES_API_BASE_URL = "https://www.churchofjesuschrist.org/study/scriptures"
 _LDS_SCRIPTURES_PUBLIC_BASE_URL = "https://churchofjesuschrist.org/study/scriptures"
@@ -356,30 +348,7 @@ def parse_passage_html(
     )
 
 
-class LdsScripturesClient:
-    def __init__(self, client=None):
-        if httpx is None:
-            raise RuntimeError("httpx is required to use LdsScripturesClient.")
-        self._owns_client = client is None
-        self._client = client or httpx.AsyncClient(
-            timeout=REQUEST_TIMEOUT_SECONDS,
-            follow_redirects=True,
-            headers={"User-Agent": "scripturebot/1.0"},
-        )
-
-    async def close(self) -> None:
-        if self._owns_client:
-            await self._client.aclose()
-
-    async def fetch_text(self, url: str) -> str | None:
-        try:
-            response = await self._client.get(url)
-            response.raise_for_status()
-            return response.text
-        except httpx.HTTPError as exc:
-            logging.warning("Error fetching %s: %s", url, exc)
-            return None
-
+class LdsScripturesClient(HttpService):
     async def _get_chapter_html(self, book: LdsBook, chapter: int) -> str | None:
         return await self._get_chapter_html_for_language(book, chapter, "eng")
 

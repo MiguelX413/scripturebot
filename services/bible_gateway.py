@@ -1,25 +1,14 @@
-import logging
-from importlib import import_module
-from typing import Any
 from urllib.parse import quote
 
 from bs4 import BeautifulSoup
 
-from services.common import build_passage_result
-
-try:
-    httpx: Any = import_module("httpx")
-except (
-    ImportError
-):  # pragma: no cover - exercised only in dependency-missing environments
-    httpx = None
-
 from parsing import build_passage_header, ensure_text, to_sup
+from services.common import build_passage_result
+from services.http import HttpService
 from state import (
     DEFAULT_BIBLE_VERSION,
     EMPTY,
     MAX_SEARCH_RESULTS,
-    REQUEST_TIMEOUT_SECONDS,
     InlinePassageResult,
 )
 
@@ -143,30 +132,7 @@ def parse_search_results_html(text: str, start: int = 0) -> str:
     return result
 
 
-class BibleGatewayClient:
-    def __init__(self, client=None):
-        if httpx is None:
-            raise RuntimeError("httpx is required to use BibleGatewayClient.")
-        self._owns_client = client is None
-        self._client = client or httpx.AsyncClient(
-            timeout=REQUEST_TIMEOUT_SECONDS,
-            follow_redirects=True,
-            headers={"User-Agent": "scripturebot/1.0"},
-        )
-
-    async def close(self) -> None:
-        if self._owns_client:
-            await self._client.aclose()
-
-    async def fetch_text(self, url: str) -> str | None:
-        try:
-            response = await self._client.get(url)
-            response.raise_for_status()
-            return response.text
-        except httpx.HTTPError as exc:
-            logging.warning("Error fetching %s: %s", url, exc)
-            return None
-
+class BibleGatewayClient(HttpService):
     async def get_passage(
         self,
         passage: str,

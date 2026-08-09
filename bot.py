@@ -40,6 +40,7 @@ from handlers import (
 )
 from services.bible_com import BibleComClient
 from services.bible_gateway import BibleGatewayClient
+from services.http import PASSAGE_CLIENTS_KEY, PassageClientRegistry
 from services.lds_scriptures import LdsScripturesClient
 from services.local_bible import LocalBibleClient
 from services.quran_client import create_quran_client
@@ -57,6 +58,7 @@ from versions import (
     BOOKS,
     QURAN_FOUNDATION_RUNTIME_VERSIONS,
     ScriptureSystemId,
+    VersionProvider,
     register_runtime_version,
     unregister_runtime_version,
 )
@@ -64,18 +66,21 @@ from versions import (
 
 def configure_runtime_services(application: Application, config) -> None:
     application.bot_data["config"] = config
-    application.bot_data["bible_client"] = BibleGatewayClient()
-    application.bot_data["bible_com_client"] = BibleComClient()
-    application.bot_data["quran_client"] = create_quran_client(config)
-    application.bot_data["lds_client"] = LdsScripturesClient()
-    application.bot_data["sefaria_client"] = SefariaClient()
-    application.bot_data["local_bible_client"] = LocalBibleClient()
+    application.bot_data[PASSAGE_CLIENTS_KEY] = {
+        VersionProvider.BIBLE_GATEWAY: BibleGatewayClient(),
+        VersionProvider.BIBLE_COM: BibleComClient(),
+        VersionProvider.QURAN: create_quran_client(config),
+        VersionProvider.LDS: LdsScripturesClient(),
+        VersionProvider.SEFARIA: SefariaClient(),
+        VersionProvider.LOCAL: LocalBibleClient(),
+    }
 
 
 async def initialize_runtime_services(application: Application) -> None:
     config = load_config()
     configure_runtime_services(application, config)
-    quran_client = application.bot_data.get("quran_client")
+    clients: PassageClientRegistry = application.bot_data[PASSAGE_CLIENTS_KEY]
+    quran_client = clients[VersionProvider.QURAN]
     if isinstance(quran_client, QuranFoundationClient):
         if await quran_client.initialize():
             for language_code, version in QURAN_FOUNDATION_RUNTIME_VERSIONS:
@@ -93,28 +98,9 @@ async def initialize_runtime_services(application: Application) -> None:
 
 
 async def close_http_client(application: Application) -> None:
-    bible_client: BibleGatewayClient | None = application.bot_data.get("bible_client")
-    bible_com_client: BibleComClient | None = application.bot_data.get(
-        "bible_com_client"
-    )
-    quran_client = application.bot_data.get("quran_client")
-    lds_client: LdsScripturesClient | None = application.bot_data.get("lds_client")
-    sefaria_client: SefariaClient | None = application.bot_data.get("sefaria_client")
-    local_bible_client: LocalBibleClient | None = application.bot_data.get(
-        "local_bible_client"
-    )
-    if bible_client is not None:
-        await bible_client.close()
-    if bible_com_client is not None:
-        await bible_com_client.close()
-    if quran_client is not None:
-        await quran_client.close()
-    if lds_client is not None:
-        await lds_client.close()
-    if sefaria_client is not None:
-        await sefaria_client.close()
-    if local_bible_client is not None:
-        await local_bible_client.close()
+    clients: PassageClientRegistry = application.bot_data.get(PASSAGE_CLIENTS_KEY, {})
+    for client in clients.values():
+        await client.close()
 
 
 def build_application() -> Application:

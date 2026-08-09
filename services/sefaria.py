@@ -1,8 +1,6 @@
 import logging
 import re
 from collections.abc import Iterable
-from importlib import import_module
-from typing import Any
 from urllib.parse import quote
 
 from parsing import (
@@ -11,20 +9,13 @@ from parsing import (
     format_numbered_verse_text,
 )
 from services.common import build_passage_result
+from services.http import HttpService, httpx
 from state import (
     DEFAULT_BIBLE_VERSION,
     EMPTY,
-    REQUEST_TIMEOUT_SECONDS,
     InlinePassageResult,
 )
 from versions import SefariaVersionConfig, get_sefaria_version_config
-
-try:
-    httpx: Any = import_module("httpx")
-except (
-    ImportError
-):  # pragma: no cover - exercised only in dependency-missing environments
-    httpx = None
 
 SEFARIA_API_BASE_URL = "https://www.sefaria.org/api/v3/texts"
 SEFARIA_V1_API_BASE_URL = "https://www.sefaria.org/api/texts"
@@ -180,21 +171,7 @@ def parse_v1_text_passage_payload(
     )
 
 
-class SefariaClient:
-    def __init__(self, client=None):
-        if httpx is None:
-            raise RuntimeError("httpx is required to use SefariaClient.")
-        self._owns_client = client is None
-        self._client = client or httpx.AsyncClient(
-            timeout=REQUEST_TIMEOUT_SECONDS,
-            follow_redirects=True,
-            headers={"User-Agent": "scripturebot/1.0"},
-        )
-
-    async def close(self) -> None:
-        if self._owns_client:
-            await self._client.aclose()
-
+class SefariaClient(HttpService):
     async def get_passage(
         self,
         passage: str,

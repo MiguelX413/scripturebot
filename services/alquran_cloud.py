@@ -1,5 +1,4 @@
 import logging
-from importlib import import_module
 from typing import Any
 
 from quran import (
@@ -9,6 +8,7 @@ from quran import (
 from quran import (
     format_quran_reference as _format_quran_reference,
 )
+from services.http import HttpService, httpx
 from services.quran_common import (
     build_inline_result,
     build_quran_passage_text,
@@ -17,16 +17,9 @@ from services.quran_common import (
 from state import (
     DEFAULT_QURAN_VERSION,
     EMPTY,
-    REQUEST_TIMEOUT_SECONDS,
     InlinePassageResult,
 )
 from versions import ALL_VERSIONS, get_alquran_cloud_edition_id, get_qf_translation_id
-
-try:
-    httpx: Any = import_module("httpx")
-except ImportError:  # pragma: no cover - exercised only in dependency-missing envs
-    httpx = None
-
 
 ALQURAN_CLOUD_API_BASE_URL = "https://api.alquran.cloud/v1"
 QURAN_PUBLIC_BASE_URL = "https://quran.com"
@@ -133,21 +126,7 @@ def parse_surah_payload(
     )
 
 
-class AlQuranCloudClient:
-    def __init__(self, client=None):
-        if httpx is None:
-            raise RuntimeError("httpx is required to use AlQuranCloudClient.")
-        self._owns_client = client is None
-        self._client = client or httpx.AsyncClient(
-            timeout=REQUEST_TIMEOUT_SECONDS,
-            follow_redirects=True,
-            headers={"User-Agent": "scripturebot/1.0"},
-        )
-
-    async def close(self) -> None:
-        if self._owns_client:
-            await self._client.aclose()
-
+class AlQuranCloudClient(HttpService):
     async def _fetch_surah_payload(
         self, surah: int, edition_id: str
     ) -> dict[str, Any] | None:
