@@ -1,7 +1,7 @@
 import unittest
 from types import SimpleNamespace
 
-from bot import close_http_client
+from bot import close_http_client, initialize_runtime_services
 from handlers import fetch_passage, fetch_search_results
 from services.http import PASSAGE_CLIENTS_KEY
 from state import EMPTY
@@ -72,6 +72,14 @@ class ServiceRegistryTests(unittest.IsolatedAsyncioTestCase):
         await close_http_client(application)
 
         self.assertTrue(all(client.closed for client in clients.values()))
+
+    async def test_initialize_runtime_services_reuses_registered_clients(self):
+        clients = {VersionProvider.QURAN: FakeClient()}
+        application = SimpleNamespace(bot_data={PASSAGE_CLIENTS_KEY: clients})
+
+        await initialize_runtime_services(application)
+
+        self.assertIs(clients, application.bot_data[PASSAGE_CLIENTS_KEY])
 
 
 if __name__ == "__main__":

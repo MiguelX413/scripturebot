@@ -77,8 +77,6 @@ def configure_runtime_services(application: Application, config) -> None:
 
 
 async def initialize_runtime_services(application: Application) -> None:
-    config = load_config()
-    configure_runtime_services(application, config)
     clients: PassageClientRegistry = application.bot_data[PASSAGE_CLIENTS_KEY]
     quran_client = clients[VersionProvider.QURAN]
     if isinstance(quran_client, QuranFoundationClient):
