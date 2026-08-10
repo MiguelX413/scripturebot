@@ -129,6 +129,44 @@ CURRENT_CHAPTER_HTML = """
 
 
 class BibleComParsingTests(unittest.TestCase):
+    def test_version_ids_include_api_accessible_english_editions(self):
+        self.assertEqual(
+            {
+                "BSB": 3034,
+                "CPDV": 42,
+                "EASY": 2079,
+                "FBV": 1932,
+                "LSV": 2660,
+                "NASB1995": 100,
+                "PEV": 2530,
+                "TCENT": 3427,
+                "TPT": 1849,
+                "WMB": 1209,
+                "WMBBE": 1207,
+            },
+            {
+                code: BIBLE_COM_VERSION_IDS[code]
+                for code in (
+                    "BSB",
+                    "CPDV",
+                    "EASY",
+                    "FBV",
+                    "LSV",
+                    "NASB1995",
+                    "PEV",
+                    "TCENT",
+                    "TPT",
+                    "WMB",
+                    "WMBBE",
+                )
+            },
+        )
+
+    def test_version_ids_include_hebrew_editions(self):
+        self.assertEqual(380, BIBLE_COM_VERSION_IDS["MHNT2020"])
+        self.assertEqual(2220, BIBLE_COM_VERSION_IDS["HDEL"])
+        self.assertEqual(2221, BIBLE_COM_VERSION_IDS["HMOD"])
+
     def test_parse_bible_com_reference(self):
         reference = parse_bible_com_reference("Matthew 3:1-2")
         assert reference is not None
@@ -143,6 +181,12 @@ class BibleComParsingTests(unittest.TestCase):
         self.assertEqual(
             "https://bible.com/bible/1714/MAT.3.1-2",
             build_bible_com_passage_url("Matthew 3:1-2", "TMA"),
+        )
+
+    def test_build_mhnt2020_chapter_url_uses_available_chapter_route(self):
+        self.assertEqual(
+            "https://bible.com/bible/380/MAT.1_1",
+            build_bible_com_passage_url("Matthew 1", "MHNT2020"),
         )
 
     def test_extract_chapter_content(self):
@@ -372,6 +416,17 @@ class BibleComClientTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("دعوة النّبيّ يحيى", result)
         self.assertIn("¹ النص الأول. تكملة النص الأول. ² النص الثاني.", result)
         self.assertNotIn("الثالث", result)
+        self.assertEqual([chapter_url], client.requested_urls)
+
+    async def test_get_passage_uses_available_mhnt2020_chapter_route(self):
+        chapter_url = "https://www.bible.com/bible/380/MAT.1_1"
+        client = StubBibleComClient({chapter_url: CURRENT_CHAPTER_HTML})
+
+        result = await client.get_passage("Matthew 1:1-2", "MHNT2020")
+
+        self.assertIsInstance(result, str)
+        assert isinstance(result, str)
+        self.assertIn("¹ النص الأول.", result)
         self.assertEqual([chapter_url], client.requested_urls)
 
     async def test_get_passage_reconstructs_collapsed_current_verse_payload(self):

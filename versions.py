@@ -353,6 +353,8 @@ class Version:
         abbreviation: str,
         *,
         aliases: tuple[str, ...] = (),
+        support_scope: VersionSupportScope = VersionSupportScope.BIBLE,
+        supported_book_slugs: frozenset[BookSlug] = frozenset(),
         additional_supported_book_slugs: frozenset[BookSlug] = frozenset(),
     ) -> Version:
         return cls(
@@ -365,8 +367,8 @@ class Version:
             None,
             None,
             (),
-            VersionSupportScope.BIBLE,
-            frozenset(),
+            support_scope,
+            supported_book_slugs,
             additional_supported_book_slugs,
         )
 
@@ -785,6 +787,40 @@ ORTHODOX_SUPPLEMENT_APOCRYPHA_BOOK_SLUGS: frozenset[str] = frozenset(
 CORE_DEUTEROCANON_BOOK_SLUGS: frozenset[str] = frozenset(
     APOCRYPHA_TITLE_TO_SLUG[title] for title in CORE_DEUTEROCANON_BOOK_TITLES
 )
+CPDV_ADDITIONAL_BOOK_SLUGS: frozenset[str] = frozenset(
+    {"tobit", "judith", "wisdom", "sirach", "baruch", "1maccabees", "2maccabees"}
+)
+PEV_BOOK_SLUGS: frozenset[str] = frozenset(NEW_TESTAMENT_BOOK_SLUGS) - {
+    "2corinthians",
+    "hebrews",
+    "revelation",
+} | {"genesis", "1samuel", "2samuel", "psalm", "jonah"}
+TPT_BOOK_SLUGS: frozenset[str] = frozenset(NEW_TESTAMENT_BOOK_SLUGS) | {
+    "genesis",
+    "joshua",
+    "judges",
+    "ruth",
+    "psalm",
+    "proverbs",
+    "songofsolomon",
+    "isaiah",
+    "jeremiah",
+    "lamentations",
+    "ezekiel",
+    "daniel",
+    "hosea",
+    "joel",
+    "amos",
+    "obadiah",
+    "jonah",
+    "micah",
+    "nahum",
+    "habakkuk",
+    "zephaniah",
+    "haggai",
+    "zechariah",
+    "malachi",
+}
 SUPPORT_BOOK_SLUGS_BY_SCOPE: Final[dict[VersionSupportScope, frozenset[BookSlug]]] = {
     VersionSupportScope.BIBLE: frozenset(PROTESTANT_CANON_BOOK_SLUGS),
     VersionSupportScope.NEW_TESTAMENT: frozenset(NEW_TESTAMENT_BOOK_SLUGS),
@@ -811,12 +847,18 @@ BIBLE_VERSION_DATA: Final[VersionDataMap] = OrderedDict(
                 Version.gateway("Amplified Bible", "AMP"),
                 Version.gateway("Amplified Bible, Classic Edition", "AMPC"),
                 Version.gateway("BRG Bible", "BRG"),
+                Version.bible_com("Berean Standard Bible", "BSB"),
                 Version.gateway(
                     "Common English Bible",
                     "CEB",
                     additional_supported_book_slugs=CORE_DEUTEROCANON_BOOK_SLUGS,
                 ),
                 Version.gateway("Complete Jewish Bible", "CJB"),
+                Version.bible_com(
+                    "Catholic Public Domain Version",
+                    "CPDV",
+                    additional_supported_book_slugs=CPDV_ADDITIONAL_BOOK_SLUGS,
+                ),
                 Version.gateway("Contemporary English Version", "CEV"),
                 Version.gateway("Darby Translation", "DARBY"),
                 Version.gateway_nt("Disciples’ Literal New Testament", "DLNT"),
@@ -826,10 +868,12 @@ BIBLE_VERSION_DATA: Final[VersionDataMap] = OrderedDict(
                     additional_supported_book_slugs=CORE_DEUTEROCANON_BOOK_SLUGS,
                 ),
                 Version.gateway("Easy-to-Read Version", "ERV"),
+                Version.bible_com("EasyEnglish Bible 2024", "EASY"),
                 Version.gateway("English Standard Version", "ESV"),
                 Version.gateway("English Standard Version Anglicised", "ESVUK"),
                 Version.gateway("Expanded Bible", "EXB"),
-                Version.gateway("1599 Geneva Bible", "GNV"),
+                Version.bible_com("Free Bible Version", "FBV"),
+                Version.gateway("1599 Geneva Bible", "GNV", aliases=("enggnv",)),
                 Version.gateway("GOD’S WORD Translation", "GW"),
                 Version.gateway(
                     "Good News Translation",
@@ -960,6 +1004,7 @@ BIBLE_VERSION_DATA: Final[VersionDataMap] = OrderedDict(
                 Version.gateway("King James Version", "KJV"),
                 Version.gateway("Authorized (King James) Version", "AKJV"),
                 Version.gateway("Lexham English Bible", "LEB"),
+                Version.bible_com("Literal Standard Version", "LSV"),
                 Version.gateway("Living Bible", "TLB"),
                 Version.gateway("The Message", "MSG"),
                 Version.gateway("Modern English Version", "MEV"),
@@ -972,12 +1017,19 @@ BIBLE_VERSION_DATA: Final[VersionDataMap] = OrderedDict(
                     "NABRE",
                     additional_supported_book_slugs=CORE_DEUTEROCANON_BOOK_SLUGS,
                 ),
-                Version.gateway("New American Standard Bible", "NASB"),
+                Version.gateway(
+                    "New American Standard Bible", "NASB", aliases=("NASB2020",)
+                ),
+                Version.bible_com("New American Standard Bible 1995", "NASB1995"),
                 Version.gateway("New Century Version", "NCV"),
                 Version.gateway("New English Translation", "NET Bible"),
                 Version.gateway("New International Reader's Version", "NIrV"),
-                Version.gateway("New International Version", "NIV"),
-                Version.gateway("New International Version - UK", "NIVUK"),
+                Version.gateway("New International Version", "NIV", aliases=("NIV11",)),
+                Version.gateway(
+                    "New International Version - UK",
+                    "NIVUK",
+                    aliases=("NIVUK11",),
+                ),
                 Version.gateway("New King James Version", "NKJV"),
                 Version.gateway("New Life Version", "NLV"),
                 Version.gateway("New Living Translation", "NLT"),
@@ -1006,7 +1058,13 @@ BIBLE_VERSION_DATA: Final[VersionDataMap] = OrderedDict(
                     "NRSVue",
                     additional_supported_book_slugs=ORTHODOX_SUPPLEMENT_APOCRYPHA_BOOK_SLUGS,
                 ),
-                Version.gateway("Orthodox Jewish Bible", "OJB"),
+                Version.gateway("Orthodox Jewish Bible", "OJB", aliases=("TOJB2011",)),
+                Version.bible_com(
+                    "Plain English Version (Aboriginal)",
+                    "PEV",
+                    support_scope=VersionSupportScope.CUSTOM,
+                    supported_book_slugs=PEV_BOOK_SLUGS,
+                ),
                 Version.gateway(
                     "Revised Standard Version",
                     "RSV",
@@ -1018,7 +1076,20 @@ BIBLE_VERSION_DATA: Final[VersionDataMap] = OrderedDict(
                     additional_supported_book_slugs=CORE_DEUTEROCANON_BOOK_SLUGS,
                 ),
                 Version.gateway("The Voice", "VOICE"),
-                Version.gateway("World English Bible", "WEB"),
+                Version.bible_com(
+                    "The Text-Critical English New Testament",
+                    "TCENT",
+                    support_scope=VersionSupportScope.NEW_TESTAMENT,
+                ),
+                Version.bible_com(
+                    "The Passion Translation (In Review)",
+                    "TPT",
+                    support_scope=VersionSupportScope.CUSTOM,
+                    supported_book_slugs=TPT_BOOK_SLUGS,
+                ),
+                Version.gateway("World English Bible", "WEB", aliases=("engWEBUS",)),
+                Version.bible_com("World Messianic Bible", "WMB"),
+                Version.bible_com("World Messianic Bible British Edition", "WMBBE"),
                 Version.gateway_nt("Worldwide English (New Testament)", "WE"),
                 Version.gateway(
                     "Wycliffe Bible",
@@ -1189,7 +1260,26 @@ BIBLE_VERSION_DATA: Final[VersionDataMap] = OrderedDict(
         (
             LanguageCode.HE,
             [
-                Version.bible_com("Habrit Hakhadasha/Haderekh", "HHH"),
+                Version.gateway_nt(
+                    "Habrit Hakhadasha/Haderekh",
+                    "HHH",
+                    aliases=("HD",),
+                ),
+                Version.bible_com(
+                    "הברית החדשה בעברית מודרנית",
+                    "MHNT2020",
+                    support_scope=VersionSupportScope.NEW_TESTAMENT,
+                ),
+                Version.bible_com(
+                    'תנ"ך וברית חדשה בתרגום דליטש',
+                    "HDEL",
+                    aliases=("תנ״ך ודליטש", "DELITZSCH"),
+                ),
+                Version.bible_com(
+                    'תנ"ך וברית חדשה בתרגום מודרני',
+                    "HMOD",
+                    aliases=("תנ״ך ומודרני",),
+                ),
                 Version.sefaria(
                     "The Westminster Leningrad Codex",
                     "WLC",

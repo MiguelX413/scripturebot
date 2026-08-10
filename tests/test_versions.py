@@ -1,9 +1,11 @@
 import unittest
 
 from versions import (
+    VERSION_SUPPORTED_BOOK_SLUGS,
     LanguageCode,
     ScriptureSystemId,
     Version,
+    VersionProvider,
     format_language_group,
     get_scripture_system,
     get_version,
@@ -14,6 +16,92 @@ from versions import (
 
 
 class LanguageGroupTests(unittest.TestCase):
+    def test_youversion_english_versions_are_registered(self):
+        codes = {
+            "BSB",
+            "CPDV",
+            "EASY",
+            "FBV",
+            "LSV",
+            "NASB1995",
+            "PEV",
+            "TCENT",
+            "TPT",
+            "WMB",
+            "WMBBE",
+        }
+
+        for code in codes:
+            with self.subTest(code=code):
+                version = get_version(code)
+                self.assertIsNotNone(version)
+                assert version is not None
+                self.assertEqual(VersionProvider.BIBLE_COM, version.provider)
+
+    def test_youversion_aliases_resolve_to_existing_gateway_versions(self):
+        aliases = {
+            "AMP": "AMP",
+            "ASV": "ASV",
+            "NIrV": "NIRV",
+            "NASB2020": "NASB",
+            "NIV11": "NIV",
+            "NIVUK11": "NIVUK",
+            "TOJB2011": "OJB",
+            "engWEBUS": "WEB",
+            "enggnv": "GNV",
+        }
+
+        for alias, expected in aliases.items():
+            with self.subTest(alias=alias):
+                self.assertEqual(expected, resolve_version_code(alias))
+                version = get_version(alias)
+                self.assertIsNotNone(version)
+                assert version is not None
+                self.assertEqual(VersionProvider.BIBLE_GATEWAY, version.provider)
+
+    def test_youversion_partial_edition_book_scopes_match_api_metadata(self):
+        self.assertIn("2maccabees", VERSION_SUPPORTED_BOOK_SLUGS["CPDV"])
+        self.assertNotIn("susanna", VERSION_SUPPORTED_BOOK_SLUGS["CPDV"])
+
+        self.assertIn("genesis", VERSION_SUPPORTED_BOOK_SLUGS["PEV"])
+        self.assertIn("1corinthians", VERSION_SUPPORTED_BOOK_SLUGS["PEV"])
+        self.assertNotIn("2corinthians", VERSION_SUPPORTED_BOOK_SLUGS["PEV"])
+        self.assertNotIn("revelation", VERSION_SUPPORTED_BOOK_SLUGS["PEV"])
+
+        self.assertIn("matthew", VERSION_SUPPORTED_BOOK_SLUGS["TCENT"])
+        self.assertIn("revelation", VERSION_SUPPORTED_BOOK_SLUGS["TCENT"])
+        self.assertNotIn("genesis", VERSION_SUPPORTED_BOOK_SLUGS["TCENT"])
+
+        self.assertIn("genesis", VERSION_SUPPORTED_BOOK_SLUGS["TPT"])
+        self.assertIn("revelation", VERSION_SUPPORTED_BOOK_SLUGS["TPT"])
+        self.assertNotIn("exodus", VERSION_SUPPORTED_BOOK_SLUGS["TPT"])
+
+    def test_notable_hebrew_christian_versions_are_registered(self):
+        self.assertEqual("HHH", resolve_version_code("HD"))
+        hhh = get_version("HD")
+        self.assertIsNotNone(hhh)
+        assert hhh is not None
+        self.assertEqual(VersionProvider.BIBLE_GATEWAY, hhh.provider)
+        self.assertEqual(
+            frozenset(VERSION_SUPPORTED_BOOK_SLUGS["TCENT"]),
+            VERSION_SUPPORTED_BOOK_SLUGS["HHH"],
+        )
+
+        for code in ("MHNT2020", "HDEL", "HMOD"):
+            with self.subTest(code=code):
+                version = get_version(code)
+                self.assertIsNotNone(version)
+                assert version is not None
+                self.assertEqual(VersionProvider.BIBLE_COM, version.provider)
+
+        self.assertEqual("HDEL", resolve_version_code("DELITZSCH"))
+        self.assertEqual("HDEL", resolve_version_code("תנ״ך ודליטש"))
+        self.assertEqual("HMOD", resolve_version_code("תנ״ך ומודרני"))
+        self.assertNotIn("genesis", VERSION_SUPPORTED_BOOK_SLUGS["MHNT2020"])
+        self.assertIn("matthew", VERSION_SUPPORTED_BOOK_SLUGS["MHNT2020"])
+        self.assertIn("genesis", VERSION_SUPPORTED_BOOK_SLUGS["HDEL"])
+        self.assertIn("revelation", VERSION_SUPPORTED_BOOK_SLUGS["HMOD"])
+
     def test_tafsir_rasag_is_judeo_arabic_torah(self):
         system = get_scripture_system(ScriptureSystemId.BIBLE)
         label = format_language_group(LanguageCode.JRB)

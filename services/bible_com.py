@@ -26,14 +26,29 @@ _BIBLE_COM_SCRAPER_BASE_URL = "https://www.bible.com/bible"
 _BIBLE_COM_PUBLIC_BASE_URL = "https://bible.com/bible"
 _YOUVERSION_API_BASE_URL = "https://api.youversion.com/v1"
 BIBLE_COM_VERSION_IDS: dict[str, int] = {
+    "BSB": 3034,
+    "CPDV": 42,
+    "EASY": 2079,
+    "FBV": 1932,
     "GNA2025": 67,
     "GNADC25": 1665,
+    "HDEL": 2220,
+    "HMOD": 2221,
+    "LSV": 2660,
+    "MHNT2020": 380,
+    "NASB1995": 100,
+    "PEV": 2530,
+    "TCENT": 3427,
     "TKA": 1981,
     "TMA": 1714,
     "TMA-C": 3275,
+    "TPT": 1849,
+    "WMB": 1209,
+    "WMBBE": 1207,
 }
 _VERSE_FETCH_BATCH_SIZE = 8
 _USFM_VERSE_PATTERN = re.compile(r"^[1-3]?[A-Z]{3}\.\d+\.(\d+)$")
+_FIRST_VERSE_CHAPTER_ROUTE_VERSION_IDS = frozenset({380})
 BIBLE_COM_USFM_BY_BOOK_SLUG: dict[str, str] = {
     "genesis": "GEN",
     "exodus": "EXO",
@@ -228,6 +243,15 @@ def _build_usfm_reference(reference: BibleComReference) -> str:
     )
 
 
+def _build_scraper_chapter_reference(
+    version_id: int, book_usfm: str, chapter_number: int
+) -> str:
+    reference = f"{book_usfm}.{chapter_number}"
+    if version_id in _FIRST_VERSE_CHAPTER_ROUTE_VERSION_IDS:
+        return f"{reference}_1"
+    return reference
+
+
 def build_bible_com_passage_url(
     passage: str, version: str = DEFAULT_BIBLE_VERSION
 ) -> str | None:
@@ -235,9 +259,15 @@ def build_bible_com_passage_url(
     version_id = BIBLE_COM_VERSION_IDS.get(version.upper())
     if reference is None or version_id is None:
         return None
-    return (
-        f"{_BIBLE_COM_PUBLIC_BASE_URL}/{version_id}/{_build_usfm_reference(reference)}"
-    )
+    usfm_reference = _build_usfm_reference(reference)
+    if (
+        reference.start_verse is None
+        and reference.start_chapter == reference.end_chapter
+    ):
+        usfm_reference = _build_scraper_chapter_reference(
+            version_id, reference.book_usfm, reference.start_chapter
+        )
+    return f"{_BIBLE_COM_PUBLIC_BASE_URL}/{version_id}/{usfm_reference}"
 
 
 def _extract_page_props(html: str) -> dict | None:
@@ -597,10 +627,10 @@ class BibleComClient(HttpService):
 
         blocks: list[str] = []
         for chapter_number in range(reference.start_chapter, reference.end_chapter + 1):
-            url = (
-                f"{_BIBLE_COM_SCRAPER_BASE_URL}/{version_id}/"
-                f"{reference.book_usfm}.{chapter_number}"
+            chapter_reference = _build_scraper_chapter_reference(
+                version_id, reference.book_usfm, chapter_number
             )
+            url = f"{_BIBLE_COM_SCRAPER_BASE_URL}/{version_id}/{chapter_reference}"
             html = await self.fetch_text(url)
             if html is None:
                 return None

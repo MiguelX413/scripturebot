@@ -45,6 +45,8 @@ Runtime model:
   when the requested content is unavailable
 - LDS scripture passages are fetched from the official Church scripture pages under language-based versions such as `LDSENG`, `LDSESP`, `LDSPOR`, `LDSFRA`, and `LDSDEU`
 - Bible.com-backed Arabic versions include `GNA2025`, `GNADC25`, `TMA`, `TMA-C`, and `TKA`
+- Bible.com-backed English versions include `BSB`, `CPDV`, `EASY`, `FBV`, `LSV`, `NASB1995`, `PEV`, `TCENT`, `TPT`, `WMB`, and `WMBBE`
+- Hebrew Christian editions include BibleGateway-backed `HHH` / `HD`, modern Hebrew `MHNT2020`, and the complete `HDEL` (Tanakh plus Delitzsch NT) and `HMOD` (Tanakh plus modern Hebrew NT)
 - AlQuran Cloud-backed Qurʾan versions include Arabic `QURAN`, English `ṢI` / `QPICK` / `QYUSUF`, Persian `QAYATI` / `QFOOL`, Uzbek `QSODIK`, Urdu `QJAL`, Turkish `QDIYANET`, and Russian `QKULIEV`
 - Sefaria-backed versions support JPS-family texts and additional apocrypha not available on BibleGateway
 - optional local/offline passage files are checked before remote providers
@@ -83,7 +85,7 @@ Notes:
 - Sefaria/apocrypha examples: `/get Tobit 4:7 NABRE`, `/get 3 Maccabees 1:1`, `/get Jubilees 1:1`
 - offline 1 Enoch example: `/get 1 Enoch 1:1 HERM`
 - Samaritan Pentateuch examples: `/get Genesis 1:1 SP` for Samaritan script or `/get Genesis 1:1 SPSQ` for Square script
-- accepted Bible.com version aliases include `GNADC`, `TMA-C`, `TKA`, `TKʿ`, and `ت.ك.ع`
+- accepted Bible.com version aliases include `GNADC`, `TMA-C`, `TKA`, `TKʿ`, and `ت.ك.ع`; YouVersion labels `NASB2020`, `NIV11`, `NIVUK11`, `TOJB2011`, `engWEBUS`, and `enggnv` resolve to their existing BibleGateway editions
 - offline passage files live under the hardcoded `offline/` directory and are discovered automatically at startup
 - offline version-family files live under `offline/<VERSION>/version.json`
 - offline one-book-per-file text files live under `offline/<VERSION>/books/`
