@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final, NotRequired, TypedDict
 
+from langcodes import Language, standardize_tag
+
 
 class BookData(TypedDict):
     title: str
@@ -28,14 +30,17 @@ class ScriptureSystemId(StrEnum):
 
 
 class LanguageCode(StrEnum):
+    AK = "AK"
     AMU = "AMU"
     AR = "AR"
+    ARB = "ARB"
     AWA = "AWA"
     BG = "BG"
     CCO = "CCO"
     CEB = "CEB"
     CHR = "CHR"
     CKW = "CKW"
+    CMN = "CMN"
     CS = "CS"
     CY = "CY"
     DA = "DA"
@@ -44,6 +49,7 @@ class LanguageCode(StrEnum):
     ES = "ES"
     FA = "FA"
     FI = "FI"
+    FIL = "FIL"
     FR = "FR"
     GEZ = "GEZ"
     GRC = "GRC"
@@ -89,10 +95,9 @@ class LanguageCode(StrEnum):
     SW = "SW"
     TA = "TA"
     TH = "TH"
-    TL = "TL"
     TMR = "TMR"
     TR = "TR"
-    TWI = "TWI"
+    TW = "TW"
     UK = "UK"
     UR = "UR"
     USP = "USP"
@@ -100,6 +105,14 @@ class LanguageCode(StrEnum):
     VI = "VI"
     YI = "YI"
     ZH = "ZH"
+
+
+def normalize_language_code(value: str | LanguageCode) -> LanguageCode:
+    normalized_tag = standardize_tag(str(value))
+    primary_language = Language.get(normalized_tag).language
+    if primary_language is None:
+        raise ValueError(f"Language tag {value!r} has no language subtag")
+    return LanguageCode(primary_language.upper())
 
 
 class VersionSupportScope(StrEnum):
@@ -128,14 +141,17 @@ def _language_group(label: str, code: LanguageCode) -> LanguageGroup:
 
 
 LANGUAGE_NAMES: Final[dict[LanguageCode, str]] = {
+    LanguageCode.AK: "Akan",
     LanguageCode.AMU: "Amuzgo de Guerrero",
     LanguageCode.AR: "الْعَرَبِيَّة",
+    LanguageCode.ARB: "العربية الفصحى",
     LanguageCode.AWA: "अवधी",
     LanguageCode.BG: "Бъ́лгарски",
     LanguageCode.CCO: "Chinanteco de Comaltepec",
     LanguageCode.CEB: "Cebuano",
     LanguageCode.CHR: "ᏣᎳᎩ ᎦᏬᏂᎯᏍ",
     LanguageCode.CKW: "Cakchiquel Occidental",
+    LanguageCode.CMN: "普通话",
     LanguageCode.CS: "Čeština",
     LanguageCode.CY: "Cymraeg",
     LanguageCode.DA: "Dansk",
@@ -189,10 +205,10 @@ LANGUAGE_NAMES: Final[dict[LanguageCode, str]] = {
     LanguageCode.SW: "Kiswahili",
     LanguageCode.TA: "தமிழ்",
     LanguageCode.TH: "ภาษาไทย",
-    LanguageCode.TL: "Tagalog",
+    LanguageCode.FIL: "Tagalog",
     LanguageCode.TMR: "אֲרָמִית",
     LanguageCode.TR: "Türkçe",
-    LanguageCode.TWI: "Twi",
+    LanguageCode.TW: "Twi",
     LanguageCode.UK: "Украї́нська",
     LanguageCode.UR: "اُرْدُو",
     LanguageCode.USP: "Uspanteco",
@@ -1536,7 +1552,7 @@ BIBLE_VERSION_DATA: Final[VersionDataMap] = OrderedDict(
             ],
         ),
         (
-            LanguageCode.TL,
+            LanguageCode.FIL,
             [
                 Version.gateway("Ang Dating Biblia (1905)", "ADB1905"),
                 Version.gateway("Ang Salita ng Diyos", "SND"),
@@ -1572,7 +1588,7 @@ BIBLE_VERSION_DATA: Final[VersionDataMap] = OrderedDict(
             ],
         ),
         (
-            LanguageCode.TWI,
+            LanguageCode.TW,
             [Version.gateway("Nkwa Asem", "NA-TWI")],
         ),
         (
@@ -1840,15 +1856,17 @@ class ScriptureSystem:
         return None
 
     def get_versions_for_language(
-        self, language: LanguageCode
+        self, language: str | LanguageCode
     ) -> tuple[VersionLabel, ...] | None:
+        language = normalize_language_code(language)
         versions = self.version_data.get(language)
         if not versions:
             return None
         return tuple(version.full_label for version in versions)
 
 
-def format_language_group(code: LanguageCode) -> LanguageGroup:
+def format_language_group(code: str | LanguageCode) -> LanguageGroup:
+    code = normalize_language_code(code)
     return LANGUAGE_GROUP_LABELS[code]
 
 
@@ -2124,9 +2142,10 @@ def _refresh_runtime_indexes() -> None:
 
 def register_runtime_version(
     system_id: ScriptureSystemId,
-    language_code: LanguageCode,
+    language_code: str | LanguageCode,
     version: Version,
 ) -> None:
+    language_code = normalize_language_code(language_code)
     systems = list(VERSION_CATALOG.systems)
     system_index = next(
         index for index, system in enumerate(systems) if system.id is system_id

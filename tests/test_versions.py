@@ -9,6 +9,7 @@ from versions import (
     format_language_group,
     get_scripture_system,
     get_version,
+    normalize_language_code,
     register_runtime_version,
     resolve_version_code,
     unregister_runtime_version,
@@ -16,6 +17,29 @@ from versions import (
 
 
 class LanguageGroupTests(unittest.TestCase):
+    def test_language_codes_are_normalized_from_iso_and_bcp_47(self):
+        self.assertEqual(LanguageCode.EN, normalize_language_code("eng-US"))
+        self.assertEqual(LanguageCode.ARB, normalize_language_code("arb-Arab"))
+        self.assertEqual(LanguageCode.CMN, normalize_language_code("cmn"))
+        self.assertEqual(LanguageCode.HE, normalize_language_code("iw"))
+        self.assertEqual(LanguageCode.JRB, normalize_language_code("jrb-Arab"))
+        self.assertEqual(LanguageCode.SMP, normalize_language_code("SMP"))
+        self.assertEqual(LanguageCode.FIL, normalize_language_code("tl"))
+        self.assertEqual(LanguageCode.FIL, normalize_language_code("fil"))
+        self.assertEqual(LanguageCode.TW, normalize_language_code("twi"))
+        self.assertEqual(LanguageCode.AK, normalize_language_code("ak"))
+        self.assertEqual(
+            format_language_group(LanguageCode.EN), format_language_group("eng-US")
+        )
+        self.assertEqual(
+            get_scripture_system(ScriptureSystemId.BIBLE).get_versions_for_language(
+                LanguageCode.EN
+            ),
+            get_scripture_system(ScriptureSystemId.BIBLE).get_versions_for_language(
+                "eng-US"
+            ),
+        )
+
     def test_youversion_english_versions_are_registered(self):
         codes = {
             "BSB",

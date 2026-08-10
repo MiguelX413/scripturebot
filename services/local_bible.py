@@ -23,17 +23,12 @@ from versions import (
     LanguageCode,
     ScriptureSystemId,
     Version,
+    normalize_language_code,
     register_runtime_book_slugs,
     register_runtime_version,
 )
 
 OFFLINE_BIBLES_PATH = Path(__file__).resolve().parent.parent / "offline"
-
-DBL_LANGUAGE_CODES = {
-    "eng": LanguageCode.EN,
-    "grc": LanguageCode.GRC,
-    "heb": LanguageCode.HE,
-}
 
 USFM_BOOKS: dict[str, tuple[str, str]] = {
     "GEN": ("Genesis", "genesis"),
@@ -637,7 +632,7 @@ class LocalBibleClient:
             return None
 
         try:
-            language_code = LanguageCode(language.upper())
+            language_code = normalize_language_code(language)
             system_id = ScriptureSystemId(scripture_system.lower())
         except ValueError:
             return None
@@ -752,15 +747,13 @@ class LocalBibleClient:
             logging.warning("Incomplete DBL metadata file %s", metadata_path)
             return None
 
-        language_code = DBL_LANGUAGE_CODES.get(language_iso.lower())
-        if language_code is None:
-            try:
-                language_code = LanguageCode(language_iso.upper())
-            except ValueError:
-                logging.warning(
-                    "Unsupported DBL language %s in %s", language_iso, metadata_path
-                )
-                return None
+        try:
+            language_code = normalize_language_code(language_iso)
+        except ValueError:
+            logging.warning(
+                "Unsupported DBL language %s in %s", language_iso, metadata_path
+            )
+            return None
 
         code = local_code.upper()
         version_aliases: tuple[str, ...] = (
