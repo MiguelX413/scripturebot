@@ -13,6 +13,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+rate-limiter = [
+    "python-telegram-bot[rate-limiter]",
+]
 orjson = [
     "orjson~=3.11.3",
 ]

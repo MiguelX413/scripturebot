@@ -1,7 +1,9 @@
 import logging
+from importlib.util import find_spec
 
 from telegram import Update
 from telegram.ext import (
+    AIORateLimiter,
     Application,
     ApplicationBuilder,
     CommandHandler,
@@ -106,10 +108,15 @@ async def close_http_client(application: Application) -> None:
 def build_application() -> Application:
     config = load_config()
     persistence = PicklePersistence(filepath=str(PERSISTENCE_FILE))
-    application = (
+    application_builder = (
         ApplicationBuilder()
         .token(config.token)
-        .persistence(persistence)
+        .rate_limiter(AIORateLimiter(max_retries=1))
+        if find_spec("aiolimiter") is not None
+        else ApplicationBuilder().token(config.token)
+    )
+    application = (
+        application_builder.persistence(persistence)
         .post_init(initialize_runtime_services)
         .post_shutdown(close_http_client)
         .build()
