@@ -175,6 +175,43 @@ class SefariaParsingTests(unittest.TestCase):
             build_sefaria_passage_url("Genesis 1:1", "YEHOYESH", version_query),
         )
 
+    def test_wlc_version_query_and_source_url(self):
+        version_query = resolve_sefaria_version_query(
+            "Genesis 1:1",
+            get_sefaria_version_config("WLC"),
+        )
+        self.assertEqual(
+            "hebrew|Tanach with Ta'amei Hamikra",
+            version_query,
+        )
+        self.assertEqual(
+            version_query,
+            resolve_sefaria_version_query(
+                "Genesis 1:1",
+                get_sefaria_version_config("MT"),
+            ),
+        )
+        self.assertEqual(
+            "https://sefaria.org/Genesis.1:1"
+            "?lang=bi&vhe=hebrew%7CTanach%20with%20Ta%27amei%20Hamikra",
+            build_sefaria_passage_url("Genesis 1:1", "WLC", version_query),
+        )
+
+    def test_mam_version_query_and_source_url(self):
+        version_query = resolve_sefaria_version_query(
+            "Genesis 1:1",
+            get_sefaria_version_config("MAM"),
+        )
+        self.assertEqual(
+            "hebrew|Miqra according to the Masorah",
+            version_query,
+        )
+        self.assertEqual(
+            "https://sefaria.org/Genesis.1:1"
+            "?lang=bi&vhe=hebrew%7CMiqra%20according%20to%20the%20Masorah",
+            build_sefaria_passage_url("Genesis 1:1", "MAM", version_query),
+        )
+
     def test_onqelos_version_query_and_source_url(self):
         version_query = resolve_sefaria_version_query(
             "Genesis 1:1",

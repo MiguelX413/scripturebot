@@ -1190,7 +1190,19 @@ BIBLE_VERSION_DATA: Final[VersionDataMap] = OrderedDict(
             LanguageCode.HE,
             [
                 Version.bible_com("Habrit Hakhadasha/Haderekh", "HHH"),
-                Version.gateway_ot("The Westminster Leningrad Codex", "WLC"),
+                Version.sefaria(
+                    "The Westminster Leningrad Codex",
+                    "WLC",
+                    frozenset(OLD_TESTAMENT_BOOK_SLUGS),
+                    aliases=("MT",),
+                    sefaria_config="hebrew|Tanach with Ta'amei Hamikra",
+                ),
+                Version.sefaria(
+                    "Miqra According to the Masorah",
+                    "MAM",
+                    frozenset(OLD_TESTAMENT_BOOK_SLUGS),
+                    sefaria_config="hebrew|Miqra according to the Masorah",
+                ),
             ],
         ),
         (

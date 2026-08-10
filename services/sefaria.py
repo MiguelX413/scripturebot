@@ -19,7 +19,6 @@ from versions import SefariaVersionConfig, get_sefaria_version_config
 
 SEFARIA_API_BASE_URL = "https://www.sefaria.org/api/v3/texts"
 SEFARIA_V1_API_BASE_URL = "https://www.sefaria.org/api/texts"
-SEFARIA_HEBREW_SOURCE_VERSIONS = frozenset({"ONQELOS", "RASAG"})
 SEFARIA_INDEX_TEMPLATE_BY_VERSION = {
     "ONQELOS": "Onkelos {book}",
     "RASAG": "Tafsir Rasag, {book}",
@@ -58,9 +57,8 @@ def build_sefaria_passage_url(
     url = f"https://sefaria.org/{quote(path, safe='._:-')}"
     if version_query:
         encoded_version = quote(version_query, safe="")
-        version_parameter = (
-            "vhe" if version.upper() in SEFARIA_HEBREW_SOURCE_VERSIONS else "ven"
-        )
+        language = version_query.partition("|")[0].lower()
+        version_parameter = "vhe" if language == "hebrew" else "ven"
         return f"{url}?lang=bi&{version_parameter}={encoded_version}"
     return url
 
