@@ -10,6 +10,7 @@ from parsing import (
     resolve_version_code,
     supported_book_slugs,
     supported_versions_for_book_slug,
+    version_supports_passage,
 )
 from services.local_bible import LocalBibleClient, format_local_passage_entry
 from state import EMPTY, InlinePassageResult
@@ -91,6 +92,9 @@ class LocalBibleTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("Omitted note", str(result))
             self.assertEqual("local", get_version_provider("GRT"))
             self.assertEqual("GRT", alias_code)
+            self.assertEqual(
+                (False, "Genesis"), version_supports_passage("GRT", "Genesis 1")
+            )
 
     async def test_local_client_returns_exact_passage(self):
         with tempfile.TemporaryDirectory() as tmp_dir:

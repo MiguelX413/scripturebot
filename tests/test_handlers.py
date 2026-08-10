@@ -1,7 +1,9 @@
 import unittest
 from types import SimpleNamespace
 from typing import Any, cast
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
+
+from telegram import InputTextMessageContent
 
 from analytics import ANALYTICS_KEY, LocalAnalytics
 from handlers import (
@@ -9,17 +11,36 @@ from handlers import (
     REQUEST_THROTTLE_MIN_INTERVAL_SECONDS,
     REQUEST_THROTTLE_WINDOW_SECONDS,
     build_inline_result_id,
+    build_inline_unavailable_result,
     build_input_message_content,
     count_passage_result_messages,
     enforce_request_throttle,
+    fetch_passage,
     get_request_throttle_retry_after,
     record_request_timestamp,
+    reply_with_passage_result,
     stats_command,
     tracked_command_name,
 )
+from services.http import PASSAGE_CLIENTS_KEY
+from state import EMPTY
+from versions import VersionProvider
 
 
 class HandlerGuardrailTests(unittest.TestCase):
+    def test_inline_unavailable_result_inserts_an_error(self):
+        result = build_inline_unavailable_result(
+            "Genesis 51:1", "Genesis 51:1", ("GRCTR",)
+        )
+
+        self.assertEqual("Genesis 51:1 unavailable in GRCTR", result.title)
+        self.assertEqual("Genesis 51:1 is not available in GRCTR.", result.description)
+        assert isinstance(result.input_message_content, InputTextMessageContent)
+        self.assertEqual(
+            "Genesis 51:1 is not available in GRCTR.",
+            result.input_message_content.message_text,
+        )
+
     def test_analytics_tracks_only_known_command_names_without_arguments(self):
         self.assertEqual("get", tracked_command_name("/get John 3:16 NIV"))
         self.assertEqual("stats", tracked_command_name("/stats@scripturebot 123"))
@@ -125,6 +146,85 @@ class HandlerGuardrailTests(unittest.TestCase):
         self.assertTrue(result)
         self.assertEqual({}, context.user_data)
         self.assertEqual({}, context.chat_data)
+
+
+class PassageBackendTests(unittest.IsolatedAsyncioTestCase):
+    async def test_explicit_version_reports_missing_book_during_silent_lookup(self):
+        message = SimpleNamespace(reply_text=AsyncMock())
+
+        with (
+            patch("handlers.require_message", return_value=message),
+            patch("handlers.send_typing", new=AsyncMock()),
+            patch(
+                "handlers.version_supports_passage",
+                return_value=(False, "Genesis"),
+            ),
+        ):
+            await reply_with_passage_result(
+                cast(Any, SimpleNamespace()),
+                cast(Any, SimpleNamespace()),
+                "Genesis 1",
+                (("GRCTR",),),
+                "Miguel",
+                analytics_surface="quick_lookup",
+                explicit_version=True,
+                silent_failures=True,
+            )
+
+        message.reply_text.assert_awaited_once_with(
+            "Sorry Miguel, Genesis is not available in GRCTR.", reply_markup=None
+        )
+
+    async def test_explicit_version_reports_missing_chapter_or_verse(self):
+        message = SimpleNamespace(reply_text=AsyncMock())
+
+        with (
+            patch("handlers.require_message", return_value=message),
+            patch("handlers.send_typing", new=AsyncMock()),
+            patch(
+                "handlers.version_supports_passage",
+                return_value=(True, "John"),
+            ),
+            patch("handlers.fetch_version_group", new=AsyncMock(return_value=None)),
+        ):
+            await reply_with_passage_result(
+                cast(Any, SimpleNamespace()),
+                cast(Any, SimpleNamespace()),
+                "John 999:1",
+                (("GRCTR",),),
+                "Miguel",
+                analytics_surface="get",
+                explicit_version=True,
+            )
+
+        message.reply_text.assert_awaited_once_with(
+            "Sorry Miguel, John 999:1 is not available in GRCTR.", reply_markup=None
+        )
+
+    async def test_local_version_does_not_fall_back_to_bible_gateway(self):
+        local_client = SimpleNamespace(get_passage=AsyncMock(return_value=EMPTY))
+        gateway_client = SimpleNamespace(get_passage=AsyncMock())
+        context = cast(
+            Any,
+            SimpleNamespace(
+                application=SimpleNamespace(
+                    bot_data={
+                        PASSAGE_CLIENTS_KEY: {
+                            VersionProvider.LOCAL: local_client,
+                            VersionProvider.BIBLE_GATEWAY: gateway_client,
+                        },
+                        "config": SimpleNamespace(offline_only=False),
+                    }
+                )
+            ),
+        )
+
+        with patch("handlers.get_version_provider", return_value=VersionProvider.LOCAL):
+            result = await fetch_passage(context, "John 999:1", "GRCTR")
+
+        self.assertEqual(EMPTY, result)
+        local_client.get_passage.assert_awaited_once()
+        gateway_client.get_passage.assert_not_awaited()
 
 
 class StatsCommandTests(unittest.IsolatedAsyncioTestCase):

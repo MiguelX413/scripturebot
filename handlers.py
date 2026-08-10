@@ -147,6 +147,27 @@ def build_inline_result_id(result_ids: Sequence[str]) -> str:
     return digest.hexdigest()
 
 
+def format_passage_unavailable_message(
+    subject: str, candidates: tuple[str, ...], display_name: str | None = None
+) -> str:
+    prefix = f"Sorry {display_name}, " if display_name else ""
+    versions = format_version_selection((candidates,))
+    return f"{prefix}{subject} is not available in {versions}."
+
+
+def build_inline_unavailable_result(
+    subject: str, passage: str, candidates: tuple[str, ...]
+) -> InlineQueryResultArticle:
+    message = format_passage_unavailable_message(subject, candidates)
+    versions = format_version_selection((candidates,))
+    return InlineQueryResultArticle(
+        id=build_inline_result_id((f"unavailable/{passage}/{versions}",)),
+        title=f"{subject} unavailable in {versions}",
+        description=message,
+        input_message_content=InputTextMessageContent(message),
+    )
+
+
 @lru_cache(maxsize=1)
 def get_git_version_details() -> tuple[str, str, str | None]:
     try:
@@ -663,6 +684,7 @@ async def fetch_passage(
     inline_details: bool = False,
 ):
     clients: PassageClientRegistry = context.application.bot_data[PASSAGE_CLIENTS_KEY]
+    provider = get_version_provider(version)
     local_client = clients.get(VersionProvider.LOCAL)
     config: BotConfig = context.application.bot_data["config"]
     if local_client is not None:
@@ -671,11 +693,14 @@ async def fetch_passage(
         )
         if local_response != EMPTY:
             return local_response
-        if config.offline_only or local_response is None:
+        if (
+            config.offline_only
+            or local_response is None
+            or provider is VersionProvider.LOCAL
+        ):
             return local_response
 
-    provider = get_version_provider(version)
-    if provider is None or provider is VersionProvider.LOCAL:
+    if provider is None:
         provider = VersionProvider.BIBLE_GATEWAY
     client = clients[provider]
     return await client.get_passage(passage, version, inline_details=inline_details)
@@ -741,13 +766,41 @@ async def reply_with_passage_result(
     )
     await send_typing(update, context)
     passage_results: list[tuple[str, str | None, str]] = []
+    unavailable_messages: list[str] = []
     for candidates in selection:
+        compatibility = [
+            version_supports_passage(version, passage) for version in candidates
+        ]
+        if (
+            explicit_version
+            and compatibility
+            and all(not supported for supported, _ in compatibility)
+        ):
+            book_title = next(
+                (book for _, book in compatibility if book is not None), "That book"
+            )
+            unavailable_messages.append(
+                format_passage_unavailable_message(book_title, candidates, display_name)
+            )
+            continue
         result = await fetch_version_group(context, passage, candidates)
         if result is None:
+            if explicit_version:
+                unavailable_messages.append(
+                    format_passage_unavailable_message(
+                        passage, candidates, display_name
+                    )
+                )
             continue
         version, response = result
         header_url = build_passage_header_url(passage, version)
         passage_results.append((str(response), header_url, version))
+
+    for unavailable_message in unavailable_messages:
+        await message.reply_text(unavailable_message, reply_markup=reply_markup)
+        reply_markup = None
+    if unavailable_messages and not passage_results:
+        return
 
     if (
         passage_results
@@ -1361,11 +1414,31 @@ async def handle_inline_query(
         selection, passage, explicit_version=explicit_version
     )
     inline_results: list[tuple[str, InlinePassageResult]] = []
+    unavailable_results: list[InlineQueryResultArticle] = []
     for candidates in selection:
+        compatibility = [
+            version_supports_passage(version, passage) for version in candidates
+        ]
+        if (
+            explicit_version
+            and compatibility
+            and all(not supported for supported, _ in compatibility)
+        ):
+            book_title = next(
+                (book for _, book in compatibility if book is not None), "That book"
+            )
+            unavailable_results.append(
+                build_inline_unavailable_result(book_title, passage, candidates)
+            )
+            continue
         result = await fetch_version_group(
             context, passage, candidates, inline_details=True
         )
         if result is None:
+            if explicit_version:
+                unavailable_results.append(
+                    build_inline_unavailable_result(passage, passage, candidates)
+                )
             continue
         version, response = result
         assert isinstance(response, InlinePassageResult)
@@ -1373,7 +1446,7 @@ async def handle_inline_query(
 
     if not inline_results:
         await inline_query.answer(
-            [],
+            unavailable_results,
             cache_time=0,
             button=build_inline_results_button(default_version),
         )
@@ -1395,7 +1468,7 @@ async def handle_inline_query(
     link_preview_options = get_inline_link_preview_options(
         context, inline_query.from_user.id
     )
-    results = [
+    results: list[InlineQueryResultArticle] = [
         InlineQueryResultArticle(
             id=build_inline_result_id(
                 [result.result_id for _, result in inline_results]
@@ -1410,6 +1483,7 @@ async def handle_inline_query(
             ),
         )
     ]
+    results.extend(unavailable_results)
     await inline_query.answer(
         results,
         cache_time=0,
