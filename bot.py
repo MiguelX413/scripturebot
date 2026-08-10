@@ -15,6 +15,7 @@ from telegram.ext import (
     filters,
 )
 
+from analytics import ANALYTICS_KEY, LocalAnalytics
 from config import BotConfig, load_config
 from handlers import (
     botfamily_verification_command,
@@ -39,6 +40,8 @@ from handlers import (
     shutdown_command,
     start,
     start_setdefault_entry,
+    stats_command,
+    track_command,
     version_command,
 )
 from services.bible_com import BibleComClient
@@ -69,6 +72,11 @@ from versions import (
 
 def configure_runtime_services(application: Application, config) -> None:
     application.bot_data["config"] = config
+    if ANALYTICS_KEY not in application.bot_data:
+        application.bot_data[ANALYTICS_KEY] = LocalAnalytics(
+            user_id_mode=config.analytics_user_id_mode,
+            hash_key=config.analytics_hash_key or config.token,
+        )
     application.bot_data[PASSAGE_CLIENTS_KEY] = {
         VersionProvider.BIBLE_GATEWAY: BibleGatewayClient(),
         VersionProvider.BIBLE_COM: BibleComClient(
@@ -193,6 +201,9 @@ def build_application(config: BotConfig | None = None) -> Application:
         persistent=True,
     )
 
+    application.add_handler(
+        MessageHandler(filters.COMMAND, track_command, block=False), group=-1
+    )
     application.add_handler(CommandHandler("start", start))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("version", version_command))
@@ -200,6 +211,7 @@ def build_application(config: BotConfig | None = None) -> Application:
     application.add_handler(CommandHandler("linkembeds", link_embeds_command))
     application.add_handler(CommandHandler("more", more_command))
     application.add_handler(CommandHandler("shutdown", shutdown_command))
+    application.add_handler(CommandHandler("stats", stats_command))
     application.add_handler(
         CommandHandler("botfamily_verification_code", botfamily_verification_command)
     )

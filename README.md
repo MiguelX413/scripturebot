@@ -31,6 +31,8 @@ Configuration:
   - in environment variables, use a comma-separated string like `123456789,987654321`
 - optional: `BOTFAMILY_HASH`
 - optional: `OFFLINE_ONLY=1`
+- optional: `ANALYTICS_USER_ID_MODE` (`hashed` by default, or `raw`)
+- optional: `ANALYTICS_HASH_KEY` (defaults to `TOKEN` when IDs are hashed)
 - optional: `QURAN_BACKEND` (`auto`, `qf`, or `alquran_cloud`)
 - optional: `QF_CLIENT_ID`
 - optional: `QF_CLIENT_SECRET`
@@ -39,6 +41,14 @@ Configuration:
 Runtime model:
 
 - the bot now runs with `python-telegram-bot` long polling
+- local aggregate analytics are stored in `scripturebot-analytics.json`; passage
+  text, search terms, names, usernames, and chat IDs are never recorded
+- analytics are grouped by a keyed hash of each Telegram user ID by default;
+  operators may select raw IDs with `ANALYTICS_USER_ID_MODE=raw`
+- changing the ID mode or hash key preserves global totals but resets the
+  per-user breakdown so incompatible identifiers are never mixed
+- admins can view global analytics with `/stats` or one user's aggregates with
+  `/stats <Telegram user ID>`
 - BibleGateway, Bible.com, Sefaria, LDS, and Qurʾan fetching use async `httpx`
 - Bible.com defaults to `BIBLE_COM_BACKEND=auto`, which uses the authenticated
   YouVersion Platform API when `YVP_APP_KEY` is set and falls back to the scraper
@@ -57,6 +67,7 @@ Project layout:
 - `scripturebot.py`: thin entrypoint
 - `bot.py`: PTB application wiring
 - `handlers.py`: command, conversation, inline, and message handlers
+- `analytics.py`: persistent local aggregate usage analytics
 - `services/bible_gateway.py`: BibleGateway scraping/parsing
 - `services/bible_com.py`: Bible.com scraping and YouVersion Platform API access
 - `services/sefaria.py`: Sefaria scraping/parsing

@@ -14,6 +14,8 @@ class BotConfig:
     qf_client_id: str | None
     qf_client_secret: str | None
     qf_env: str | None
+    analytics_user_id_mode: Literal["hashed", "raw"] = "hashed"
+    analytics_hash_key: str | None = None
     bible_com_backend: Literal["auto", "scraper", "api"] = "auto"
     yvp_app_key: str | None = None
     telegram_http_version: Literal["1.1", "2"] = "1.1"
@@ -72,6 +74,13 @@ def _bible_com_backend() -> Literal["auto", "scraper", "api"]:
     return cast(Literal["auto", "scraper", "api"], value)
 
 
+def _analytics_user_id_mode() -> Literal["hashed", "raw"]:
+    value = (load_secret("ANALYTICS_USER_ID_MODE", "hashed") or "hashed").lower()
+    if value not in {"hashed", "raw"}:
+        raise ValueError('ANALYTICS_USER_ID_MODE must be "hashed" or "raw".')
+    return cast(Literal["hashed", "raw"], value)
+
+
 def load_config() -> BotConfig:
     token = load_secret("TOKEN")
     if not token:
@@ -96,6 +105,8 @@ def load_config() -> BotConfig:
         qf_client_id=load_secret("QF_CLIENT_ID"),
         qf_client_secret=load_secret("QF_CLIENT_SECRET"),
         qf_env=load_secret("QF_ENV"),
+        analytics_user_id_mode=_analytics_user_id_mode(),
+        analytics_hash_key=load_secret("ANALYTICS_HASH_KEY"),
         bible_com_backend=_bible_com_backend(),
         yvp_app_key=load_secret("YVP_APP_KEY"),
         telegram_http_version=_telegram_http_version(),

@@ -772,7 +772,7 @@ def build_passage_header(reference: str, version: str) -> str:
 
 def command_list(application: Any, *, include_admin_commands: bool = False) -> str:
     bot_handle = build_bot_handle(application)
-    admin_commands = "/shutdown\n\n" if include_admin_commands else ""
+    admin_commands = "/stats [user ID]\n/shutdown\n\n" if include_admin_commands else ""
     return (
         "/get <reference>\n"
         "/get <reference> <version>\n"

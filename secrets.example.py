@@ -11,6 +11,12 @@ ADMIN_IDS = {123456789, 987654321}
 BOTFAMILY_HASH = ""
 OFFLINE_ONLY = "false"
 
+# Local analytics identify users with a keyed hash by default. Set "raw" to
+# store Telegram user IDs directly. A dedicated key keeps hashes stable across
+# bot-token rotation; when empty, TOKEN is used as the HMAC key.
+ANALYTICS_USER_ID_MODE = "hashed"
+ANALYTICS_HASH_KEY = ""
+
 # Bible.com backend selector: "auto", "scraper", or "api". Auto tries the API
 # when YVP_APP_KEY is set, falling back to the scraper when content is unavailable.
 BIBLE_COM_BACKEND = "auto"

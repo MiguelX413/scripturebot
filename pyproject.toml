@@ -57,6 +57,7 @@ select = ["E", "F", "I", "UP"]
 [tool.mypy]
 python_version = "3.14"
 files = [
+    "analytics.py",
     "scripturebot.py",
     "bot.py",
     "handlers.py",

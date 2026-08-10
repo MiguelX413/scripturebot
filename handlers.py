@@ -27,6 +27,7 @@ from telegram.constants import ChatAction, MessageEntityType
 from telegram.error import TelegramError
 from telegram.ext import CallbackContext, ContextTypes, ConversationHandler
 
+from analytics import ANALYTICS_KEY, LocalAnalytics
 from config import BotConfig
 from parsing import (
     VersionSelection,
@@ -104,6 +105,23 @@ MAX_USER_REQUESTS_PER_WINDOW = 4
 MAX_CHAT_REQUESTS_PER_WINDOW = 10
 GITHUB_REMOTE_PATTERN = re.compile(
     r"^(?:git@github\.com:|https://github\.com/)(?P<owner>[^/]+)/(?P<repo>[^/.]+)(?:\.git)?$"
+)
+TRACKED_COMMANDS = frozenset(
+    {
+        "botfamily_verification_code",
+        "cancel",
+        "get",
+        "help",
+        "linkembeds",
+        "more",
+        "search",
+        "setdefault",
+        "settings",
+        "shutdown",
+        "start",
+        "stats",
+        "version",
+    }
 )
 
 
@@ -268,6 +286,35 @@ def require_chat_data(context: CallbackContext[Any, Any, Any, Any]) -> dict[Any,
     return chat_data
 
 
+def get_local_analytics(
+    context: CallbackContext[Any, Any, Any, Any],
+) -> LocalAnalytics | None:
+    analytics = context.application.bot_data.get(ANALYTICS_KEY)
+    return analytics if isinstance(analytics, LocalAnalytics) else None
+
+
+def get_update_user_id(update: object) -> int | None:
+    user = getattr(update, "effective_user", None)
+    user_id = getattr(user, "id", None)
+    return user_id if isinstance(user_id, int) else None
+
+
+def tracked_command_name(text: str | None) -> str | None:
+    command_token = ensure_text(text).strip().split(maxsplit=1)[0]
+    if not command_token.startswith("/"):
+        return None
+    command = command_token[1:].split("@", 1)[0].lower()
+    return command if command in TRACKED_COMMANDS else None
+
+
+async def track_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = update.effective_message
+    command = tracked_command_name(message.text if message is not None else None)
+    analytics = get_local_analytics(context)
+    if command is not None and analytics is not None:
+        analytics.record_command(get_update_user_id(update), command)
+
+
 def get_link_preview_options(
     context: CallbackContext[Any, Any, Any, Any],
 ) -> LinkPreviewOptions:
@@ -399,6 +446,9 @@ async def enforce_request_throttle(
     now = time.monotonic()
     retry_after = get_request_throttle_retry_after(user_data, chat_data, now=now)
     if retry_after is not None:
+        analytics = get_local_analytics(context)
+        if analytics is not None:
+            analytics.record_throttled(get_update_user_id(update))
         if not silent:
             message = require_message(update)
             await message.reply_text(
@@ -680,6 +730,7 @@ async def reply_with_passage_result(
     selection: VersionSelection,
     display_name: str,
     *,
+    analytics_surface: str,
     explicit_version: bool = False,
     reply_markup: ReplyKeyboardRemove | None = None,
     silent_failures: bool = False,
@@ -713,6 +764,14 @@ async def reply_with_passage_result(
             f"Sorry {display_name}, that request is too large to send safely. "
             "Please narrow the range."
         )
+        analytics = get_local_analytics(context)
+        if analytics is not None:
+            analytics.record_passage(
+                get_update_user_id(update),
+                analytics_surface,
+                "oversized",
+                tuple(version for _, _, version in passage_results),
+            )
         return
 
     if len(passage_results) > 1:
@@ -726,6 +785,14 @@ async def reply_with_passage_result(
                     entities=entities,
                     reply_markup=reply_markup if index == 0 else None,
                     link_preview_options=get_link_preview_options(context),
+                )
+            analytics = get_local_analytics(context)
+            if analytics is not None:
+                analytics.record_passage(
+                    get_update_user_id(update),
+                    analytics_surface,
+                    "success",
+                    tuple(version for _, _, version in passage_results),
                 )
             return
 
@@ -751,7 +818,21 @@ async def reply_with_passage_result(
             )
         sent_response = True
 
-    if sent_response or silent_failures:
+    analytics = get_local_analytics(context)
+    if sent_response:
+        if analytics is not None:
+            analytics.record_passage(
+                get_update_user_id(update),
+                analytics_surface,
+                "success",
+                tuple(version for _, _, version in passage_results),
+            )
+        return
+    if analytics is not None:
+        analytics.record_passage(
+            get_update_user_id(update), analytics_surface, "no_results"
+        )
+    if silent_failures:
         return
     await reply_no_results(message, display_name, reply_markup=reply_markup)
 
@@ -769,17 +850,24 @@ async def reply_with_search_results(
     user_data = require_user_data(context)
     await send_typing(update, context)
     response = await fetch_search_results(context, term, start=start)
+    analytics = get_local_analytics(context)
     if response == EMPTY:
+        if analytics is not None:
+            analytics.record_search(get_update_user_id(update), "no_results")
         user_data.pop(USER_SEARCH_KEY, None)
         await reply_no_results(message, display_name, reply_markup=reply_markup)
         return
     if response is None:
+        if analytics is not None:
+            analytics.record_search(get_update_user_id(update), "unavailable")
         await reply_service_unavailable(
             message, display_name, reply_markup=reply_markup
         )
         return
 
     user_data[USER_SEARCH_KEY] = SearchState(term=term, start=start)
+    if analytics is not None:
+        analytics.record_search(get_update_user_id(update), "success")
     await message.reply_text(response, reply_markup=reply_markup)
 
 
@@ -922,6 +1010,26 @@ async def shutdown_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     context.application.stop_running()
 
 
+async def stats_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    message = require_message(update)
+    if not is_admin_user(update, context):
+        await message.reply_text("Sorry, only an admin may view analytics.")
+        return
+
+    analytics = get_local_analytics(context)
+    if analytics is None:
+        await message.reply_text("Local analytics are unavailable.")
+        return
+    arguments = context.args or []
+    if not arguments:
+        await message.reply_text(analytics.format_report())
+        return
+    if len(arguments) != 1 or not arguments[0].isdigit():
+        await message.reply_text("Usage: /stats [Telegram user ID]")
+        return
+    await message.reply_text(analytics.format_user_report(int(arguments[0])))
+
+
 async def get_command_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     message = require_message(update)
     user_data = require_user_data(context)
@@ -955,6 +1063,7 @@ async def get_command_entry(update: Update, context: ContextTypes.DEFAULT_TYPE) 
             passage,
             selection,
             display_name,
+            analytics_surface="get",
             explicit_version=explicit_version,
         )
         return ConversationHandler.END
@@ -998,6 +1107,7 @@ async def get_conversation_message(
         passage,
         selection,
         display_name,
+        analytics_surface="get",
         explicit_version=explicit_version,
         reply_markup=ReplyKeyboardRemove(),
     )
@@ -1267,6 +1377,9 @@ async def handle_inline_query(
             cache_time=0,
             button=build_inline_results_button(default_version),
         )
+        analytics = get_local_analytics(context)
+        if analytics is not None:
+            analytics.record_passage(get_update_user_id(update), "inline", "no_results")
         return
 
     passage_text = "\n\n".join(result.passage for _, result in inline_results)
@@ -1302,6 +1415,14 @@ async def handle_inline_query(
         cache_time=0,
         button=build_inline_results_button(default_version),
     )
+    analytics = get_local_analytics(context)
+    if analytics is not None:
+        analytics.record_passage(
+            get_update_user_id(update),
+            "inline",
+            "success",
+            tuple(version for version, _ in inline_results),
+        )
 
 
 async def handle_new_members(
@@ -1337,6 +1458,7 @@ async def linked_passage_handler(
         passage,
         get_passage_default_version(context, passage),
         display_name,
+        analytics_surface="linked",
         explicit_version=False,
     )
 
@@ -1375,6 +1497,7 @@ async def quick_lookup_handler(
             passage,
             selection,
             display_name,
+            analytics_surface="quick_lookup",
             explicit_version=explicit_version,
             reply_markup=ReplyKeyboardRemove(),
             silent_failures=True,
@@ -1391,6 +1514,7 @@ async def quick_lookup_handler(
             canonical_passage,
             selection,
             display_name,
+            analytics_surface="quick_lookup",
             explicit_version=explicit_version,
             reply_markup=ReplyKeyboardRemove(),
             silent_failures=True,
@@ -1399,6 +1523,9 @@ async def quick_lookup_handler(
 
 
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
+    analytics = get_local_analytics(context)
+    if analytics is not None:
+        analytics.record_error(get_update_user_id(update))
     logging.exception(
         "Unhandled error while processing update %s", update, exc_info=context.error
     )

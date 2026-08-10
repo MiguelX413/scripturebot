@@ -1,7 +1,9 @@
 import unittest
 from types import SimpleNamespace
 from typing import Any, cast
+from unittest.mock import AsyncMock
 
+from analytics import ANALYTICS_KEY, LocalAnalytics
 from handlers import (
     MAX_PASSAGE_RESPONSE_MESSAGES,
     REQUEST_THROTTLE_MIN_INTERVAL_SECONDS,
@@ -12,10 +14,18 @@ from handlers import (
     enforce_request_throttle,
     get_request_throttle_retry_after,
     record_request_timestamp,
+    stats_command,
+    tracked_command_name,
 )
 
 
 class HandlerGuardrailTests(unittest.TestCase):
+    def test_analytics_tracks_only_known_command_names_without_arguments(self):
+        self.assertEqual("get", tracked_command_name("/get John 3:16 NIV"))
+        self.assertEqual("stats", tracked_command_name("/stats@scripturebot 123"))
+        self.assertIsNone(tracked_command_name("/unknown private text"))
+        self.assertIsNone(tracked_command_name("John 3:16"))
+
     def test_inline_result_id_is_valid_for_multiple_translations(self):
         source_ids = [
             "Genesis 1:1-10/SP",
@@ -115,6 +125,71 @@ class HandlerGuardrailTests(unittest.TestCase):
         self.assertTrue(result)
         self.assertEqual({}, context.user_data)
         self.assertEqual({}, context.chat_data)
+
+
+class StatsCommandTests(unittest.IsolatedAsyncioTestCase):
+    async def test_admin_can_request_one_users_hashed_analytics(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as directory:
+            analytics = LocalAnalytics(
+                Path(directory) / "analytics.json",
+                user_id_mode="hashed",
+                hash_key="key",
+            )
+            analytics.record_passage(456, "get", "success", ("NIV",))
+            message = SimpleNamespace(reply_text=AsyncMock())
+            update = cast(
+                Any,
+                SimpleNamespace(
+                    effective_message=message,
+                    effective_user=SimpleNamespace(id=123),
+                ),
+            )
+            context = cast(
+                Any,
+                SimpleNamespace(
+                    args=["456"],
+                    application=SimpleNamespace(
+                        bot_data={
+                            "config": SimpleNamespace(admin_ids=frozenset({123})),
+                            ANALYTICS_KEY: analytics,
+                        }
+                    ),
+                ),
+            )
+
+            await stats_command(update, context)
+
+            report = message.reply_text.await_args.args[0]
+            self.assertIn("Passage requests: 1", report)
+            self.assertNotIn("456", report)
+
+    async def test_non_admin_cannot_view_analytics(self):
+        message = SimpleNamespace(reply_text=AsyncMock())
+        update = cast(
+            Any,
+            SimpleNamespace(
+                effective_message=message,
+                effective_user=SimpleNamespace(id=456),
+            ),
+        )
+        context = cast(
+            Any,
+            SimpleNamespace(
+                args=[],
+                application=SimpleNamespace(
+                    bot_data={"config": SimpleNamespace(admin_ids=frozenset({123}))}
+                ),
+            ),
+        )
+
+        await stats_command(update, context)
+
+        message.reply_text.assert_awaited_once_with(
+            "Sorry, only an admin may view analytics."
+        )
 
 
 if __name__ == "__main__":

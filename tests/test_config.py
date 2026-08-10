@@ -27,6 +27,33 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual("auto", config.bible_com_backend)
         self.assertIsNone(config.yvp_app_key)
 
+    def test_analytics_defaults_to_hashed_user_ids(self):
+        with self.load_with({"TOKEN": "token"}):
+            config = load_config()
+
+        self.assertEqual("hashed", config.analytics_user_id_mode)
+        self.assertIsNone(config.analytics_hash_key)
+
+    def test_raw_analytics_user_ids_can_be_configured(self):
+        with self.load_with(
+            {
+                "TOKEN": "token",
+                "ANALYTICS_USER_ID_MODE": "RAW",
+                "ANALYTICS_HASH_KEY": "dedicated-key",
+            }
+        ):
+            config = load_config()
+
+        self.assertEqual("raw", config.analytics_user_id_mode)
+        self.assertEqual("dedicated-key", config.analytics_hash_key)
+
+    def test_invalid_analytics_user_id_mode_is_rejected(self):
+        with (
+            self.load_with({"TOKEN": "token", "ANALYTICS_USER_ID_MODE": "plain"}),
+            self.assertRaisesRegex(ValueError, "ANALYTICS_USER_ID_MODE"),
+        ):
+            load_config()
+
     def test_bible_com_api_configuration_is_loaded(self):
         with self.load_with(
             {
