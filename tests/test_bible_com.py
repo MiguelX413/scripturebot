@@ -1,6 +1,8 @@
 import json
 import unittest
 
+import httpx
+
 from services.bible_com import (
     BIBLE_COM_VERSION_IDS,
     BibleComClient,
@@ -210,6 +212,8 @@ class BibleComParsingTests(unittest.TestCase):
 
 class StubBibleComClient(BibleComClient):
     def __init__(self, pages: dict[str, str]):
+        self.backend = "scraper"
+        self._scraper_fallback = False
         self.pages = pages
         self.requested_urls: list[str] = []
 
@@ -218,7 +222,145 @@ class StubBibleComClient(BibleComClient):
         return self.pages.get(url)
 
 
+class StubBibleComApiClient(BibleComClient):
+    def __init__(
+        self,
+        contents: dict[str, str | None],
+        *,
+        scraper_pages: dict[str, str] | None = None,
+    ):
+        self.backend = "api"
+        self._scraper_fallback = scraper_pages is not None
+        self.app_key = "app-key"
+        self.contents = contents
+        self.scraper_pages = scraper_pages or {}
+        self.requested_passages: list[tuple[int, str]] = []
+        self.requested_urls: list[str] = []
+
+    async def _fetch_api_content(self, version_id: int, passage_id: str) -> str | None:
+        self.requested_passages.append((version_id, passage_id))
+        return self.contents.get(passage_id)
+
+    async def fetch_text(self, url: str) -> str | None:
+        self.requested_urls.append(url)
+        return self.scraper_pages.get(url)
+
+
 class BibleComClientTests(unittest.IsolatedAsyncioTestCase):
+    def test_scraper_is_the_default_backend(self):
+        client = BibleComClient()
+        self.addAsyncCleanup(client.close)
+
+        self.assertEqual("scraper", client.backend)
+
+    def test_auto_backend_uses_scraper_without_an_app_key(self):
+        client = BibleComClient(backend="auto")
+        self.addAsyncCleanup(client.close)
+
+        self.assertEqual("scraper", client.backend)
+
+    def test_auto_backend_uses_api_with_an_app_key(self):
+        client = BibleComClient(backend="auto", app_key="app-key")
+        self.addAsyncCleanup(client.close)
+
+        self.assertEqual("api", client.backend)
+
+    def test_explicit_scraper_ignores_an_available_app_key(self):
+        client = BibleComClient(backend="scraper", app_key="app-key")
+        self.addAsyncCleanup(client.close)
+
+        self.assertEqual("scraper", client.backend)
+
+    def test_explicit_api_backend_requires_an_app_key(self):
+        with self.assertRaisesRegex(ValueError, "YVP_APP_KEY"):
+            BibleComClient(backend="api")
+
+    async def test_api_backend_uses_the_youversion_platform_api(self):
+        def handle_request(request: httpx.Request) -> httpx.Response:
+            self.assertEqual(
+                "https://api.youversion.com/v1/bibles/1714/passages/MAT.3.1-2",
+                str(request.url.copy_with(query=None)),
+            )
+            self.assertEqual("app-key", request.headers["X-YVP-App-Key"])
+            self.assertEqual("text", request.url.params["format"])
+            self.assertEqual("true", request.url.params["include_headings"])
+            self.assertEqual("false", request.url.params["include_notes"])
+            return httpx.Response(
+                200,
+                json={"id": "MAT.3.1-2", "content": "1 first\n2 second"},
+            )
+
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(handle_request)
+        ) as http_client:
+            client = BibleComClient(
+                http_client,
+                backend="api",
+                app_key="app-key",
+            )
+            content = await client._fetch_api_content(1714, "MAT.3.1-2")
+
+        self.assertEqual("1 first\n2 second", content)
+
+    async def test_api_backend_fetches_an_authenticated_passage(self):
+        client = StubBibleComApiClient({"MAT.3.1-2": "1 النص الأول.\n2 النص الثاني."})
+
+        result = await client.get_passage("Matthew 3:1-2", "TMA")
+
+        self.assertIsInstance(result, str)
+        assert isinstance(result, str)
+        self.assertIn("¹ النص الأول.", result)
+        self.assertIn("² النص الثاني.", result)
+        self.assertEqual([(1714, "MAT.3.1-2")], client.requested_passages)
+
+    async def test_api_backend_fetches_each_chapter_in_a_chapter_range(self):
+        client = StubBibleComApiClient(
+            {"MAT.3": "chapter three", "MAT.4": "chapter four"}
+        )
+
+        result = await client.get_passage("Matthew 3-4", "TMA")
+
+        self.assertIsInstance(result, str)
+        assert isinstance(result, str)
+        self.assertIn("chapter three", result)
+        self.assertIn("chapter four", result)
+        self.assertEqual([(1714, "MAT.3"), (1714, "MAT.4")], client.requested_passages)
+
+    async def test_api_backend_does_not_return_a_partial_chapter_range(self):
+        client = StubBibleComApiClient({"MAT.3": "chapter three", "MAT.4": None})
+
+        result = await client.get_passage("Matthew 3-4", "TMA")
+
+        from state import EMPTY
+
+        self.assertEqual(EMPTY, result)
+
+    async def test_auto_backend_falls_back_when_api_content_is_unavailable(self):
+        chapter_url = "https://www.bible.com/bible/1714/MAT.3"
+        client = StubBibleComApiClient(
+            {"MAT.3.1-2": None},
+            scraper_pages={chapter_url: CURRENT_CHAPTER_HTML},
+        )
+
+        result = await client.get_passage("Matthew 3:1-2", "TMA")
+
+        self.assertIsInstance(result, str)
+        assert isinstance(result, str)
+        self.assertIn("¹ النص الأول.", result)
+        self.assertEqual([(1714, "MAT.3.1-2")], client.requested_passages)
+        self.assertEqual([chapter_url], client.requested_urls)
+
+    async def test_auto_backend_does_not_scrape_after_api_success(self):
+        client = StubBibleComApiClient(
+            {"MAT.3.1-2": "1 first\n2 second"},
+            scraper_pages={"unused": CURRENT_CHAPTER_HTML},
+        )
+
+        result = await client.get_passage("Matthew 3:1-2", "TMA")
+
+        self.assertIsInstance(result, str)
+        self.assertEqual([], client.requested_urls)
+
     async def test_get_passage_parses_current_server_rendered_chapter(self):
         chapter_url = "https://www.bible.com/bible/1714/MAT.3"
         client = StubBibleComClient({chapter_url: CURRENT_CHAPTER_HTML})

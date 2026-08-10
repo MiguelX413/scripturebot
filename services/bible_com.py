@@ -4,6 +4,7 @@ import re
 from dataclasses import dataclass
 from html import unescape
 
+import httpx
 from bs4 import BeautifulSoup
 
 from json_compat import loads as json_loads
@@ -21,8 +22,9 @@ from state import (
     InlinePassageResult,
 )
 
-_BIBLE_COM_API_BASE_URL = "https://www.bible.com/bible"
+_BIBLE_COM_SCRAPER_BASE_URL = "https://www.bible.com/bible"
 _BIBLE_COM_PUBLIC_BASE_URL = "https://bible.com/bible"
+_YOUVERSION_API_BASE_URL = "https://api.youversion.com/v1"
 BIBLE_COM_VERSION_IDS: dict[str, int] = {
     "GNA2025": 67,
     "GNADC25": 1665,
@@ -422,6 +424,101 @@ def parse_chapter_content(
 
 
 class BibleComClient(HttpService):
+    def __init__(
+        self,
+        client=None,
+        *,
+        backend: str = "scraper",
+        app_key: str | None = None,
+    ):
+        if backend not in {"auto", "scraper", "api"}:
+            raise ValueError('Bible.com backend must be "auto", "scraper", or "api".')
+        self._scraper_fallback = backend == "auto"
+        if backend == "auto":
+            backend = "api" if app_key else "scraper"
+        if backend == "api" and not app_key:
+            raise ValueError("YouVersion API access requires YVP_APP_KEY.")
+        super().__init__(client)
+        self.backend = backend
+        self.app_key = app_key
+
+    async def _fetch_api_content(
+        self,
+        version_id: int,
+        passage_id: str,
+    ) -> str | None:
+        if self.app_key is None:
+            return None
+        try:
+            response = await self._client.get(
+                f"{_YOUVERSION_API_BASE_URL}/bibles/{version_id}/passages/{passage_id}",
+                headers={"X-YVP-App-Key": self.app_key},
+                params={
+                    "format": "text",
+                    "include_headings": "true",
+                    "include_notes": "false",
+                },
+            )
+            response.raise_for_status()
+            payload = json_loads(response.text)
+        except httpx.HTTPError, json.JSONDecodeError, TypeError:
+            return None
+        if not isinstance(payload, dict):
+            return None
+        content = payload.get("content")
+        if not isinstance(content, str) or not content.strip():
+            return None
+        return content
+
+    async def _get_api_passage(
+        self,
+        passage: str,
+        version: str,
+        version_id: int,
+        reference: BibleComReference,
+        inline_details: bool,
+    ) -> str | InlinePassageResult:
+        if (
+            reference.start_chapter != reference.end_chapter
+            and reference.start_verse is not None
+        ):
+            passage_ids = [_build_usfm_reference(reference)]
+        else:
+            passage_ids = [
+                (
+                    _build_usfm_reference(reference)
+                    if reference.start_chapter == reference.end_chapter
+                    else f"{reference.book_usfm}.{chapter_number}"
+                )
+                for chapter_number in range(
+                    reference.start_chapter, reference.end_chapter + 1
+                )
+            ]
+
+        contents = await asyncio.gather(
+            *(
+                self._fetch_api_content(version_id, passage_id)
+                for passage_id in passage_ids
+            )
+        )
+        if any(content is None for content in contents):
+            return EMPTY
+        blocks = [
+            superscript_leading_verse_numbers(line)
+            for content in contents
+            if content
+            for raw_line in content.splitlines()
+            if (line := normalize_block_text(raw_line))
+        ]
+        if not blocks:
+            return EMPTY
+        return build_passage_result(
+            build_passage_header(passage, version),
+            blocks,
+            result_id=f"{passage}/{version}",
+            inline_details=inline_details,
+        )
+
     async def _fetch_numbered_verses(
         self,
         version_id: int,
@@ -444,7 +541,7 @@ class BibleComClient(HttpService):
             pages = await asyncio.gather(
                 *(
                     self.fetch_text(
-                        f"{_BIBLE_COM_API_BASE_URL}/{version_id}/{reference}"
+                        f"{_BIBLE_COM_SCRAPER_BASE_URL}/{version_id}/{reference}"
                     )
                     for reference in batch
                 )
@@ -487,10 +584,21 @@ class BibleComClient(HttpService):
         if reference is None or version_id is None:
             return None
 
+        if self.backend == "api":
+            api_result = await self._get_api_passage(
+                passage,
+                version,
+                version_id,
+                reference,
+                inline_details,
+            )
+            if not self._scraper_fallback or api_result not in (None, EMPTY):
+                return api_result
+
         blocks: list[str] = []
         for chapter_number in range(reference.start_chapter, reference.end_chapter + 1):
             url = (
-                f"{_BIBLE_COM_API_BASE_URL}/{version_id}/"
+                f"{_BIBLE_COM_SCRAPER_BASE_URL}/{version_id}/"
                 f"{reference.book_usfm}.{chapter_number}"
             )
             html = await self.fetch_text(url)

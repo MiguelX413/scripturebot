@@ -20,6 +20,33 @@ class ConfigTests(unittest.TestCase):
         self.assertIsNone(config.socks_get_updates_proxy_url)
         self.assertIsNone(config.webhook_url)
 
+    def test_bible_com_defaults_to_auto(self):
+        with self.load_with({"TOKEN": "token"}):
+            config = load_config()
+
+        self.assertEqual("auto", config.bible_com_backend)
+        self.assertIsNone(config.yvp_app_key)
+
+    def test_bible_com_api_configuration_is_loaded(self):
+        with self.load_with(
+            {
+                "TOKEN": "token",
+                "BIBLE_COM_BACKEND": "API",
+                "YVP_APP_KEY": "app-key",
+            }
+        ):
+            config = load_config()
+
+        self.assertEqual("api", config.bible_com_backend)
+        self.assertEqual("app-key", config.yvp_app_key)
+
+    def test_invalid_bible_com_backend_is_rejected(self):
+        with (
+            self.load_with({"TOKEN": "token", "BIBLE_COM_BACKEND": "other"}),
+            self.assertRaisesRegex(ValueError, "BIBLE_COM_BACKEND"),
+        ):
+            load_config()
+
     def test_get_updates_proxy_defaults_to_general_proxy(self):
         with self.load_with(
             {"TOKEN": "token", "SOCKS_PROXY_URL": "socks5://localhost:1080"}

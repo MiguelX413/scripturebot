@@ -71,7 +71,10 @@ def configure_runtime_services(application: Application, config) -> None:
     application.bot_data["config"] = config
     application.bot_data[PASSAGE_CLIENTS_KEY] = {
         VersionProvider.BIBLE_GATEWAY: BibleGatewayClient(),
-        VersionProvider.BIBLE_COM: BibleComClient(),
+        VersionProvider.BIBLE_COM: BibleComClient(
+            backend=config.bible_com_backend,
+            app_key=config.yvp_app_key,
+        ),
         VersionProvider.QURAN: create_quran_client(config),
         VersionProvider.LDS: LdsScripturesClient(),
         VersionProvider.SEFARIA: SefariaClient(),

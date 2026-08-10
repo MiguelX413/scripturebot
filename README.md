@@ -40,6 +40,9 @@ Runtime model:
 
 - the bot now runs with `python-telegram-bot` long polling
 - BibleGateway, Bible.com, Sefaria, LDS, and Qurʾan fetching use async `httpx`
+- Bible.com defaults to `BIBLE_COM_BACKEND=auto`, which uses the authenticated
+  YouVersion Platform API when `YVP_APP_KEY` is set and falls back to the scraper
+  when the requested content is unavailable
 - LDS scripture passages are fetched from the official Church scripture pages under language-based versions such as `LDSENG`, `LDSESP`, `LDSPOR`, `LDSFRA`, and `LDSDEU`
 - Bible.com-backed Arabic versions include `GNA2025`, `GNADC25`, `TMA`, `TMA-C`, and `TKA`
 - AlQuran Cloud-backed Qurʾan versions include Arabic `QURAN`, English `ṢI` / `QPICK` / `QYUSUF`, Persian `QAYATI` / `QFOOL`, Uzbek `QSODIK`, Urdu `QJAL`, Turkish `QDIYANET`, and Russian `QKULIEV`
@@ -53,7 +56,7 @@ Project layout:
 - `bot.py`: PTB application wiring
 - `handlers.py`: command, conversation, inline, and message handlers
 - `services/bible_gateway.py`: BibleGateway scraping/parsing
-- `services/bible_com.py`: Bible.com / YouVersion scraping/parsing
+- `services/bible_com.py`: Bible.com scraping and YouVersion Platform API access
 - `services/sefaria.py`: Sefaria scraping/parsing
 - `services/lds_scriptures.py`: LDS standard works scraping/parsing
 - `services/alquran_cloud.py`: Qurʾan fetching/parsing via AlQuran Cloud

@@ -11,6 +11,12 @@ ADMIN_IDS = {123456789, 987654321}
 BOTFAMILY_HASH = ""
 OFFLINE_ONLY = "false"
 
+# Bible.com backend selector: "auto", "scraper", or "api". Auto tries the API
+# when YVP_APP_KEY is set, falling back to the scraper when content is unavailable.
+BIBLE_COM_BACKEND = "auto"
+# YouVersion Platform app key from https://platform.youversion.com/.
+YVP_APP_KEY = ""
+
 # Telegram transport. HTTP/1.1 remains the more robust default; use "2" only
 # after installing the project's "http2" extra.
 TELEGRAM_HTTP_VERSION = "1.1"
