@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 from dataclasses import dataclass
@@ -29,6 +30,8 @@ BIBLE_COM_VERSION_IDS: dict[str, int] = {
     "TMA": 1714,
     "TMA-C": 3275,
 }
+_VERSE_FETCH_BATCH_SIZE = 8
+_USFM_VERSE_PATTERN = re.compile(r"^[1-3]?[A-Z]{3}\.\d+\.(\d+)$")
 BIBLE_COM_USFM_BY_BOOK_SLUG: dict[str, str] = {
     "genesis": "GEN",
     "exodus": "EXO",
@@ -124,6 +127,13 @@ class BibleComReference:
 
 def normalize_block_text(text: str) -> str:
     return " ".join(unescape(text).split()).strip()
+
+
+def _semantic_classes(tag) -> set[str]:
+    classes = set(tag.get("class") or [])
+    return classes | {
+        css_class.rsplit("__", 1)[-1] for css_class in classes if "__" in css_class
+    }
 
 
 def parse_bible_com_reference(passage: str) -> BibleComReference | None:
@@ -251,6 +261,33 @@ def extract_chapter_content(html: str) -> str | None:
     return content
 
 
+def extract_verse_entries(html: str) -> list[tuple[list[str], str]]:
+    page_props = _extract_page_props(html)
+    if page_props is None:
+        return []
+
+    raw_entries = page_props.get("verses")
+    if not isinstance(raw_entries, list):
+        return []
+
+    entries: list[tuple[list[str], str]] = []
+    for raw_entry in raw_entries:
+        if not isinstance(raw_entry, dict):
+            continue
+        raw_content = raw_entry.get("content")
+        raw_reference = raw_entry.get("reference")
+        if not isinstance(raw_content, str) or not isinstance(raw_reference, dict):
+            continue
+        raw_usfm = raw_reference.get("usfm")
+        if not isinstance(raw_usfm, list):
+            continue
+        usfm = [value for value in raw_usfm if isinstance(value, str)]
+        content = normalize_block_text(BeautifulSoup(raw_content, "lxml").get_text(""))
+        if usfm and content:
+            entries.append((usfm, content))
+    return entries
+
+
 def parse_chapter_content(
     content_html: str,
     *,
@@ -260,13 +297,24 @@ def parse_chapter_content(
     soup = BeautifulSoup(content_html, "lxml")
     chapter = soup.select_one(".chapter")
     if chapter is None:
+        chapter = next(
+            (
+                candidate
+                for candidate in soup.find_all("div")
+                if "chapter" in _semantic_classes(candidate)
+            ),
+            None,
+        )
+    if chapter is None:
         return []
 
     blocks: list[str] = []
     pending_headings: list[str] = []
     current_content_index: int | None = None
+    include_continuations: bool | None = None
+    last_verse_number: int | None = None
     for child in chapter.find_all("div", recursive=False):
-        classes = set(child.get("class") or [])
+        classes = _semantic_classes(child)
         if "label" in classes:
             continue
         if "note" in classes:
@@ -282,7 +330,9 @@ def parse_chapter_content(
             continue
 
         verse_parts: list[str] = []
-        for verse in child.select("span.verse[data-usfm]"):
+        continues_previous_verse = False
+        verse_nodes = child.select("span[data-usfm]")
+        for verse in verse_nodes:
             data_usfm = verse.get("data-usfm", "")
             if not isinstance(data_usfm, str):
                 continue
@@ -295,20 +345,41 @@ def parse_chapter_content(
             if end_verse is not None and verse_number > end_verse:
                 continue
 
-            content = verse.select_one("span.content")
-            if content is None:
+            content_nodes = [
+                candidate
+                for candidate in verse.find_all("span", recursive=False)
+                if "content" in _semantic_classes(candidate)
+            ]
+            if not content_nodes:
                 continue
-            text = normalize_block_text(content.get_text(" ", strip=True))
+            text = normalize_block_text(
+                " ".join(content.get_text(" ", strip=True) for content in content_nodes)
+            )
             if not text:
                 continue
-            verse_parts.append(format_numbered_verse_text(verse_number, text))
+            if verse_number == last_verse_number:
+                continues_previous_verse = not verse_parts
+                verse_parts.append(text)
+            else:
+                verse_parts.append(format_numbered_verse_text(verse_number, text))
+                last_verse_number = verse_number
 
         if verse_parts:
-            if pending_headings:
-                blocks.extend(pending_headings)
-                pending_headings = []
-            blocks.append(" ".join(verse_parts).strip())
-            current_content_index = len(blocks) - 1
+            if continues_previous_verse and current_content_index is not None:
+                blocks[current_content_index] = (
+                    f"{blocks[current_content_index]}\n{' '.join(verse_parts).strip()}"
+                )
+            else:
+                if pending_headings:
+                    blocks.extend(pending_headings)
+                    pending_headings = []
+                blocks.append(" ".join(verse_parts).strip())
+                current_content_index = len(blocks) - 1
+            include_continuations = True
+            continue
+        if verse_nodes:
+            current_content_index = None
+            include_continuations = False
             continue
 
         for note in child.select(".note"):
@@ -322,16 +393,22 @@ def parse_chapter_content(
         if verse_match:
             verse_number = int(verse_match.group(1))
             if start_verse is not None and verse_number < start_verse:
+                include_continuations = False
                 continue
             if end_verse is not None and verse_number > end_verse:
+                include_continuations = False
                 continue
             if pending_headings:
                 blocks.extend(pending_headings)
                 pending_headings = []
             blocks.append(superscript_leading_verse_numbers(text))
             current_content_index = len(blocks) - 1
+            include_continuations = True
+            last_verse_number = verse_number
             continue
 
+        if include_continuations is False:
+            continue
         if current_content_index is not None:
             blocks[current_content_index] = f"{blocks[current_content_index]}\n{text}"
         else:
@@ -345,6 +422,60 @@ def parse_chapter_content(
 
 
 class BibleComClient(HttpService):
+    async def _fetch_numbered_verses(
+        self,
+        version_id: int,
+        verse_references: list[str],
+        entries: list[tuple[list[str], str]],
+    ) -> list[str]:
+        content_by_reference = {
+            references[0]: content
+            for references, content in entries
+            if len(references) == 1
+        }
+        missing_references = [
+            reference
+            for reference in verse_references
+            if reference not in content_by_reference
+        ]
+
+        for offset in range(0, len(missing_references), _VERSE_FETCH_BATCH_SIZE):
+            batch = missing_references[offset : offset + _VERSE_FETCH_BATCH_SIZE]
+            pages = await asyncio.gather(
+                *(
+                    self.fetch_text(
+                        f"{_BIBLE_COM_API_BASE_URL}/{version_id}/{reference}"
+                    )
+                    for reference in batch
+                )
+            )
+            for reference, html in zip(batch, pages, strict=True):
+                if html is None:
+                    return []
+                verse_entries = extract_verse_entries(html)
+                content = next(
+                    (
+                        entry_content
+                        for references, entry_content in verse_entries
+                        if references == [reference]
+                    ),
+                    None,
+                )
+                if content is None:
+                    return []
+                content_by_reference[reference] = content
+
+        numbered_verses: list[str] = []
+        for reference in verse_references:
+            match = _USFM_VERSE_PATTERN.fullmatch(reference)
+            content = content_by_reference.get(reference)
+            if match is None or content is None:
+                return []
+            numbered_verses.append(
+                format_numbered_verse_text(int(match.group(1)), content)
+            )
+        return numbered_verses
+
     async def get_passage(
         self,
         passage: str,
@@ -366,21 +497,57 @@ class BibleComClient(HttpService):
             if html is None:
                 return None
             content_html = extract_chapter_content(html)
-            if content_html is None:
-                continue
-            chapter_blocks = parse_chapter_content(
-                content_html,
-                start_verse=(
-                    reference.start_verse
-                    if chapter_number == reference.start_chapter
-                    else None
-                ),
-                end_verse=(
-                    reference.end_verse
-                    if chapter_number == reference.end_chapter
-                    else None
-                ),
+            chapter_start_verse = (
+                reference.start_verse
+                if chapter_number == reference.start_chapter
+                else None
             )
+            chapter_end_verse = (
+                reference.end_verse if chapter_number == reference.end_chapter else None
+            )
+            chapter_blocks = parse_chapter_content(
+                content_html or html,
+                start_verse=chapter_start_verse,
+                end_verse=chapter_end_verse,
+            )
+            if chapter_blocks:
+                blocks.extend(chapter_blocks)
+                continue
+
+            entries = extract_verse_entries(html)
+            verse_prefix = f"{reference.book_usfm}.{chapter_number}."
+            verse_references = list(
+                dict.fromkeys(
+                    usfm
+                    for references, _ in entries
+                    for usfm in references
+                    if usfm.startswith(verse_prefix)
+                    and (match := _USFM_VERSE_PATTERN.fullmatch(usfm)) is not None
+                    and (
+                        chapter_start_verse is None
+                        or int(match.group(1)) >= chapter_start_verse
+                    )
+                    and (
+                        chapter_end_verse is None
+                        or int(match.group(1)) <= chapter_end_verse
+                    )
+                )
+            )
+            if (
+                not verse_references
+                and chapter_start_verse is not None
+                and chapter_end_verse is not None
+            ):
+                verse_references = [
+                    f"{verse_prefix}{verse_number}"
+                    for verse_number in range(
+                        chapter_start_verse, chapter_end_verse + 1
+                    )
+                ]
+            numbered_verses = await self._fetch_numbered_verses(
+                version_id, verse_references, entries
+            )
+            chapter_blocks = [" ".join(numbered_verses)] if numbered_verses else []
             blocks.extend(chapter_blocks)
 
         if not blocks:
