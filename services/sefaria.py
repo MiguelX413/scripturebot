@@ -203,7 +203,7 @@ class SefariaClient(HttpService):
             )
 
         url = f"{SEFARIA_API_BASE_URL}/{quote(normalized_passage, safe='')}"
-        params = {
+        params: dict[str, str | int] = {
             "version": version_query,
             "return_format": "text_only",
         }
@@ -243,7 +243,7 @@ class SefariaClient(HttpService):
     ) -> str | InlinePassageResult | None:
         _, version_title = version_query.split("|", 1)
         url = f"{SEFARIA_V1_API_BASE_URL}/{quote(normalized_passage, safe='')}"
-        params = {
+        params: dict[str, str | int] = {
             "vhe": version_title,
             "context": 0,
             "commentary": 0,
@@ -286,7 +286,7 @@ class SefariaClient(HttpService):
     ) -> str | InlinePassageResult | None:
         _, version_title = version_query.split("|", 1)
         url = f"{SEFARIA_V1_API_BASE_URL}/{quote(normalized_passage, safe='')}"
-        params = {
+        params: dict[str, str | int] = {
             "ven": version_title,
             "context": 0,
             "commentary": 0,

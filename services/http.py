@@ -1,15 +1,10 @@
 import logging
-from importlib import import_module
-from typing import Any, Protocol
+from typing import Protocol
+
+import httpx
 
 from state import REQUEST_TIMEOUT_SECONDS, InlinePassageResult
 from versions import VersionProvider
-
-try:
-    httpx: Any = import_module("httpx")
-except ImportError:  # pragma: no cover - exercised only in dependency-missing envs
-    httpx = None
-
 
 PASSAGE_CLIENTS_KEY = "passage_clients"
 
@@ -31,8 +26,6 @@ type PassageClientRegistry = dict[VersionProvider, PassageClient]
 
 class HttpService:
     def __init__(self, client=None):
-        if httpx is None:
-            raise RuntimeError(f"httpx is required to use {type(self).__name__}.")
         self._owns_client = client is None
         self._client = client or httpx.AsyncClient(
             timeout=REQUEST_TIMEOUT_SECONDS,

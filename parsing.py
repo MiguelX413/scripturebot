@@ -1,8 +1,9 @@
 import re
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
-from importlib import import_module
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any
+
+from telegram import MessageEntity
+from telegram.constants import MessageEntityType, MessageLimit
 
 from quran import QuranReference, format_quran_reference, parse_quran_reference
 from state import DEFAULT_BIBLE_VERSION, DEFAULT_VERSION_BY_SYSTEM
@@ -28,50 +29,6 @@ from versions import (
 type VersionFallback = tuple[str, ...]
 type VersionSelection = tuple[VersionFallback, ...]
 
-_RuntimeMessageEntity: type[Any]
-_RuntimeMessageEntityType: type[Any]
-_RuntimeMessageLimit: Any
-
-try:
-    telegram_module = import_module("telegram")
-    telegram_constants = import_module("telegram.constants")
-except (
-    ImportError
-):  # pragma: no cover - exercised only in dependency-missing environments
-
-    class _FallbackMessageEntityType:
-        BOLD = "bold"
-        EXPANDABLE_BLOCKQUOTE = "expandable_blockquote"
-        TEXT_LINK = "text_link"
-
-    @dataclass(frozen=True)
-    class _FallbackMessageEntity:
-        type: str
-        offset: int
-        length: int
-        url: str | None = None
-
-        @staticmethod
-        def adjust_message_entities_to_utf_16(
-            text: str, entities: Sequence[_FallbackMessageEntity]
-        ) -> Sequence[_FallbackMessageEntity]:
-            return entities
-
-    _RuntimeMessageEntity = _FallbackMessageEntity
-    _RuntimeMessageEntityType = _FallbackMessageEntityType
-else:
-    _RuntimeMessageEntity = telegram_module.MessageEntity
-    _RuntimeMessageEntityType = telegram_constants.MessageEntityType
-    _RuntimeMessageLimit = telegram_constants.MessageLimit
-
-if TYPE_CHECKING:
-    from telegram import MessageEntity
-    from telegram.constants import MessageEntityType, MessageLimit
-else:
-    MessageEntity = Any
-    MessageEntityType = Any
-    MessageLimit = Any
-
 
 def ensure_text(value) -> str:
     if value is None:
@@ -90,11 +47,7 @@ def build_bot_handle(application: Any) -> str:
     return f"@{username}"
 
 
-TELEGRAM_MESSAGE_LIMIT = (
-    int(_RuntimeMessageLimit.MAX_TEXT_LENGTH)
-    if "_RuntimeMessageLimit" in globals()
-    else 4096
-)
+TELEGRAM_MESSAGE_LIMIT = int(MessageLimit.MAX_TEXT_LENGTH)
 INLINE_CONTINUATION_NOTICE = "…continued; use /get for the full passage."
 PREFERRED_NONCANON_VERSION_BY_BOOK_SLUG = {
     "jubilees": "CHARLES",
@@ -157,14 +110,12 @@ def _build_passage_message(
     if include_header:
         message_text = f"{header}\n{body}" if body else header
         entities = [
-            _RuntimeMessageEntity(
-                type=_RuntimeMessageEntityType.BOLD, offset=0, length=len(header)
-            )
+            MessageEntity(type=MessageEntityType.BOLD, offset=0, length=len(header))
         ]
         if header_url:
             entities.append(
-                _RuntimeMessageEntity(
-                    type=_RuntimeMessageEntityType.TEXT_LINK,
+                MessageEntity(
+                    type=MessageEntityType.TEXT_LINK,
                     offset=0,
                     length=len(header),
                     url=header_url,
@@ -177,16 +128,16 @@ def _build_passage_message(
     if body:
         body_offset = len(header) + 1 if include_header else 0
         entities.append(
-            _RuntimeMessageEntity(
-                type=_RuntimeMessageEntityType.EXPANDABLE_BLOCKQUOTE,
+            MessageEntity(
+                type=MessageEntityType.EXPANDABLE_BLOCKQUOTE,
                 offset=body_offset,
                 length=len(body),
             )
         )
-    utf16_entities = _RuntimeMessageEntity.adjust_message_entities_to_utf_16(
+    utf16_entities = MessageEntity.adjust_message_entities_to_utf_16(
         message_text, entities
     )
-    return message_text, cast(Sequence[MessageEntity], utf16_entities)
+    return message_text, utf16_entities
 
 
 def _build_multi_header_passage_message(
@@ -204,16 +155,16 @@ def _build_multi_header_passage_message(
     if overall_header:
         lines.append(overall_header)
         entities.append(
-            _RuntimeMessageEntity(
-                type=_RuntimeMessageEntityType.BOLD,
+            MessageEntity(
+                type=MessageEntityType.BOLD,
                 offset=offset,
                 length=len(overall_header),
             )
         )
         if overall_header_url:
             entities.append(
-                _RuntimeMessageEntity(
-                    type=_RuntimeMessageEntityType.TEXT_LINK,
+                MessageEntity(
+                    type=MessageEntityType.TEXT_LINK,
                     offset=offset,
                     length=len(overall_header),
                     url=overall_header_url,
@@ -223,16 +174,16 @@ def _build_multi_header_passage_message(
 
     lines.append(section_header)
     entities.append(
-        _RuntimeMessageEntity(
-            type=_RuntimeMessageEntityType.BOLD,
+        MessageEntity(
+            type=MessageEntityType.BOLD,
             offset=offset,
             length=len(section_header),
         )
     )
     if section_header_url:
         entities.append(
-            _RuntimeMessageEntity(
-                type=_RuntimeMessageEntityType.TEXT_LINK,
+            MessageEntity(
+                type=MessageEntityType.TEXT_LINK,
                 offset=offset,
                 length=len(section_header),
                 url=section_header_url,
@@ -245,18 +196,18 @@ def _build_multi_header_passage_message(
         lines.append(body)
         offset += 1
         entities.append(
-            _RuntimeMessageEntity(
-                type=_RuntimeMessageEntityType.EXPANDABLE_BLOCKQUOTE,
+            MessageEntity(
+                type=MessageEntityType.EXPANDABLE_BLOCKQUOTE,
                 offset=offset,
                 length=len(body),
             )
         )
 
     message_text = "\n".join(lines)
-    utf16_entities = _RuntimeMessageEntity.adjust_message_entities_to_utf_16(
+    utf16_entities = MessageEntity.adjust_message_entities_to_utf_16(
         message_text, entities
     )
-    return message_text, cast(Sequence[MessageEntity], utf16_entities)
+    return message_text, utf16_entities
 
 
 def format_passage_entities(
@@ -290,14 +241,14 @@ def format_parallel_passage_entities(
 
         message_parts.append(header)
         entities.append(
-            _RuntimeMessageEntity(
-                type=_RuntimeMessageEntityType.BOLD, offset=offset, length=len(header)
+            MessageEntity(
+                type=MessageEntityType.BOLD, offset=offset, length=len(header)
             )
         )
         if header_url:
             entities.append(
-                _RuntimeMessageEntity(
-                    type=_RuntimeMessageEntityType.TEXT_LINK,
+                MessageEntity(
+                    type=MessageEntityType.TEXT_LINK,
                     offset=offset,
                     length=len(header),
                     url=header_url,
@@ -310,8 +261,8 @@ def format_parallel_passage_entities(
             offset += 1
             message_parts.append(body)
             entities.append(
-                _RuntimeMessageEntity(
-                    type=_RuntimeMessageEntityType.EXPANDABLE_BLOCKQUOTE,
+                MessageEntity(
+                    type=MessageEntityType.EXPANDABLE_BLOCKQUOTE,
                     offset=offset,
                     length=len(body),
                 )
@@ -321,10 +272,10 @@ def format_parallel_passage_entities(
     message_text = "".join(message_parts)
     if len(message_text) > TELEGRAM_MESSAGE_LIMIT:
         return None
-    utf16_entities = _RuntimeMessageEntity.adjust_message_entities_to_utf_16(
+    utf16_entities = MessageEntity.adjust_message_entities_to_utf_16(
         message_text, entities
     )
-    return message_text, cast(Sequence[MessageEntity], utf16_entities)
+    return message_text, utf16_entities
 
 
 def batch_parallel_passage_entities(
