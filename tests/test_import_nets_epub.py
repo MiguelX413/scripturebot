@@ -18,6 +18,19 @@ class ImportNetsEpubTests(unittest.TestCase):
         self.assertEqual("Leviticus", payload["title"])
         self.assertEqual("Leuitikon", payload["display_title"])
 
+    def test_book_payload_omits_redundant_display_title(self):
+        spec = WorkSpec(
+            "Lamentations",
+            "lamentations",
+            ("lamentations",),
+            ("sample.html",),
+        )
+
+        payload = book_payload(spec, [None])
+
+        self.assertEqual("Lamentations", payload["title"])
+        self.assertNotIn("display_title", payload)
+
     def test_extracts_chapters_and_inline_verse_markers(self):
         html = """
         <html><body>

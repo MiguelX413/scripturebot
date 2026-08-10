@@ -608,14 +608,16 @@ def version_payload() -> dict[str, object]:
 def book_payload(
     spec: WorkSpec, chapters: list[ChapterData | None]
 ) -> dict[str, object]:
-    return {
+    payload: dict[str, object] = {
         "title": spec.title,
-        "display_title": spec.display_title
-        or NETS_DISPLAY_TITLES.get(spec.slug, spec.title),
         "slug": spec.slug,
         "aliases": list(spec.aliases),
         "chapters": chapters,
     }
+    display_title = spec.display_title or NETS_DISPLAY_TITLES.get(spec.slug)
+    if display_title is not None and display_title != spec.title:
+        payload["display_title"] = display_title
+    return payload
 
 
 def import_epub(epub_path: Path, offline_dir: Path) -> tuple[int, int]:
