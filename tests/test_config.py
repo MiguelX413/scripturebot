@@ -27,6 +27,36 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual("auto", config.bible_com_backend)
         self.assertIsNone(config.yvp_app_key)
 
+    def test_bible_gateway_defaults_to_auto(self):
+        with self.load_with({"TOKEN": "token"}):
+            config = load_config()
+
+        self.assertEqual("auto", config.bible_gateway_backend)
+        self.assertIsNone(config.bible_gateway_username)
+        self.assertIsNone(config.bible_gateway_password)
+
+    def test_bible_gateway_api_configuration_is_loaded(self):
+        with self.load_with(
+            {
+                "TOKEN": "token",
+                "BIBLE_GATEWAY_BACKEND": "API",
+                "BIBLE_GATEWAY_USERNAME": "username",
+                "BIBLE_GATEWAY_PASSWORD": "password",
+            }
+        ):
+            config = load_config()
+
+        self.assertEqual("api", config.bible_gateway_backend)
+        self.assertEqual("username", config.bible_gateway_username)
+        self.assertEqual("password", config.bible_gateway_password)
+
+    def test_invalid_bible_gateway_backend_is_rejected(self):
+        with (
+            self.load_with({"TOKEN": "token", "BIBLE_GATEWAY_BACKEND": "other"}),
+            self.assertRaisesRegex(ValueError, "BIBLE_GATEWAY_BACKEND"),
+        ):
+            load_config()
+
     def test_bible_com_api_configuration_is_loaded(self):
         with self.load_with(
             {

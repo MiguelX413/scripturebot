@@ -14,6 +14,9 @@ class BotConfig:
     qf_client_id: str | None
     qf_client_secret: str | None
     qf_env: str | None
+    bible_gateway_backend: Literal["auto", "scraper", "api"] = "auto"
+    bible_gateway_username: str | None = None
+    bible_gateway_password: str | None = None
     bible_com_backend: Literal["auto", "scraper", "api"] = "auto"
     yvp_app_key: str | None = None
     telegram_http_version: Literal["1.1", "2"] = "1.1"
@@ -72,6 +75,13 @@ def _bible_com_backend() -> Literal["auto", "scraper", "api"]:
     return cast(Literal["auto", "scraper", "api"], value)
 
 
+def _bible_gateway_backend() -> Literal["auto", "scraper", "api"]:
+    value = (load_secret("BIBLE_GATEWAY_BACKEND", "auto") or "auto").lower()
+    if value not in {"auto", "scraper", "api"}:
+        raise ValueError('BIBLE_GATEWAY_BACKEND must be "auto", "scraper", or "api".')
+    return cast(Literal["auto", "scraper", "api"], value)
+
+
 def load_config() -> BotConfig:
     token = load_secret("TOKEN")
     if not token:
@@ -96,6 +106,9 @@ def load_config() -> BotConfig:
         qf_client_id=load_secret("QF_CLIENT_ID"),
         qf_client_secret=load_secret("QF_CLIENT_SECRET"),
         qf_env=load_secret("QF_ENV"),
+        bible_gateway_backend=_bible_gateway_backend(),
+        bible_gateway_username=load_secret("BIBLE_GATEWAY_USERNAME"),
+        bible_gateway_password=load_secret("BIBLE_GATEWAY_PASSWORD"),
         bible_com_backend=_bible_com_backend(),
         yvp_app_key=load_secret("YVP_APP_KEY"),
         telegram_http_version=_telegram_http_version(),

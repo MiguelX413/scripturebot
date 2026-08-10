@@ -11,6 +11,14 @@ ADMIN_IDS = {123456789, 987654321}
 BOTFAMILY_HASH = ""
 OFFLINE_ONLY = "false"
 
+# BibleGateway backend selector: "auto", "scraper", or "api". Auto tries the
+# authenticated API when both credentials are set, then falls back to scraping.
+BIBLE_GATEWAY_BACKEND = "auto"
+# BibleGateway API credentials. Request access at
+# https://www.biblegateway.com/api/documentation.
+BIBLE_GATEWAY_USERNAME = ""
+BIBLE_GATEWAY_PASSWORD = ""
+
 # Bible.com backend selector: "auto", "scraper", or "api". Auto tries the API
 # when YVP_APP_KEY is set, falling back to the scraper when content is unavailable.
 BIBLE_COM_BACKEND = "auto"

@@ -31,6 +31,9 @@ Configuration:
   - in environment variables, use a comma-separated string like `123456789,987654321`
 - optional: `BOTFAMILY_HASH`
 - optional: `OFFLINE_ONLY=1`
+- optional: `BIBLE_GATEWAY_BACKEND` (`auto`, `scraper`, or `api`)
+- optional: `BIBLE_GATEWAY_USERNAME`
+- optional: `BIBLE_GATEWAY_PASSWORD`
 - optional: `QURAN_BACKEND` (`auto`, `qf`, or `alquran_cloud`)
 - optional: `QF_CLIENT_ID`
 - optional: `QF_CLIENT_SECRET`
@@ -39,6 +42,9 @@ Configuration:
 Runtime model:
 
 - the bot now runs with `python-telegram-bot` long polling
+- BibleGateway defaults to `BIBLE_GATEWAY_BACKEND=auto`, which uses the
+  authenticated BibleGateway API when both credentials are set and falls back
+  to the scraper when API content is unavailable
 - BibleGateway, Bible.com, Sefaria, LDS, and Qurʾan fetching use async `httpx`
 - Bible.com defaults to `BIBLE_COM_BACKEND=auto`, which uses the authenticated
   YouVersion Platform API when `YVP_APP_KEY` is set and falls back to the scraper
@@ -57,7 +63,7 @@ Project layout:
 - `scripturebot.py`: thin entrypoint
 - `bot.py`: PTB application wiring
 - `handlers.py`: command, conversation, inline, and message handlers
-- `services/bible_gateway.py`: BibleGateway scraping/parsing
+- `services/bible_gateway.py`: BibleGateway API and scraper access
 - `services/bible_com.py`: Bible.com scraping and YouVersion Platform API access
 - `services/sefaria.py`: Sefaria scraping/parsing
 - `services/lds_scriptures.py`: LDS standard works scraping/parsing
