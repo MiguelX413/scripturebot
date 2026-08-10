@@ -7,6 +7,7 @@ from handlers import build_passage_header_url
 from parsing import (
     get_version_provider,
     resolve_auto_version,
+    resolve_version_code,
     supported_book_slugs,
     supported_versions_for_book_slug,
 )
@@ -30,6 +31,67 @@ def structured_chapter(
 
 
 class LocalBibleTests(unittest.IsolatedAsyncioTestCase):
+    async def test_local_client_reads_dbl_usx_bundle_directly(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            base_path = Path(tmp_dir)
+            bundle = base_path / "text-synthetic-123"
+            usx_dir = bundle / "release" / "USX_1"
+            usx_dir.mkdir(parents=True)
+            (bundle / "metadata.xml").write_text(
+                """<?xml version="1.0" encoding="utf-8"?>
+<DBLMetadata>
+  <identification>
+    <name>Greek Test Version</name>
+    <nameLocal>Ἡ Καινὴ Διαθήκη</nameLocal>
+    <abbreviation>grc-test</abbreviation>
+    <abbreviationLocal>GRT</abbreviationLocal>
+  </identification>
+  <language><iso>grc</iso></language>
+  <names>
+    <name id="book-jhn">
+      <abbr>ΙΩ</abbr><short>ΙΩΑΝΝΗΣ</short><long>ΚΑΤΑ ΙΩΑΝΝΗΝ</long>
+    </name>
+  </names>
+  <manifest>
+    <resource mimeType="application/xml" uri="release/USX_1/JHN.usx" />
+  </manifest>
+</DBLMetadata>
+""",
+                encoding="utf-8",
+            )
+            (usx_dir / "JHN.usx").write_text(
+                """<?xml version="1.0" encoding="utf-8"?>
+<usx version="3.0">
+  <book code="JHN" style="id">Synthetic</book>
+  <chapter number="1" style="c" sid="JHN 1" />
+  <para style="p"><verse number="1" style="v" sid="JHN 1:1" />Ἐν
+  <char style="add">ἀρχῇ</char> ἦν ὁ λόγος.<note style="f">Omitted note</note>
+  <verse eid="JHN 1:1" /><verse number="2" style="v" sid="JHN 1:2" />Verse two.
+  <verse eid="JHN 1:2" /></para>
+</usx>
+""",
+                encoding="utf-8",
+            )
+
+            client = LocalBibleClient(base_path)
+
+            result = await client.get_passage("John 1:1-2", "GRT")
+            alias_code = resolve_version_code("grc-test")
+            assert alias_code is not None
+            alias_result = await client.get_passage("John 1:1", alias_code)
+
+            self.assertEqual(
+                "ΚΑΤΑ ΙΩΑΝΝΗΝ 1:1–2 GRT\n\n1 Ἐν ἀρχῇ ἦν ὁ λόγος.\n² Verse two.",
+                result,
+            )
+            self.assertEqual(
+                "ΚΑΤΑ ΙΩΑΝΝΗΝ 1:1 GRT\n\n1 Ἐν ἀρχῇ ἦν ὁ λόγος.",
+                alias_result,
+            )
+            self.assertNotIn("Omitted note", str(result))
+            self.assertEqual("local", get_version_provider("GRT"))
+            self.assertEqual("GRT", alias_code)
+
     async def test_local_client_returns_exact_passage(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             base_path = Path(tmp_dir)

@@ -98,6 +98,7 @@ Notes:
 - Samaritan Pentateuch examples: `/get Genesis 1:1 SP` for Samaritan script or `/get Genesis 1:1 SPSQ` for Square script
 - accepted Bible.com version aliases include `GNADC`, `TMA-C`, `TKA`, `TKʿ`, and `ت.ك.ع`; YouVersion labels `NASB2020`, `NIV11`, `NIVUK11`, `TOJB2011`, `engWEBUS`, and `enggnv` resolve to their existing BibleGateway editions
 - offline passage files live under the hardcoded `offline/` directory and are discovered automatically at startup
+- extracted DBL `text-*` bundles are read directly from their `metadata.xml` and USX resources; no conversion or import step is required, and their local abbreviations are used as version codes
 - offline version-family files live under `offline/<VERSION>/version.json`
 - offline one-book-per-file text files live under `offline/<VERSION>/books/`
 - version files declare `code`, `name`, `language`, `system`, and optional `aliases`

@@ -1,6 +1,7 @@
 import json
 import logging
 import re
+import xml.etree.ElementTree as ET
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +29,98 @@ from versions import (
 
 OFFLINE_BIBLES_PATH = Path(__file__).resolve().parent.parent / "offline"
 
+DBL_LANGUAGE_CODES = {
+    "eng": LanguageCode.EN,
+    "grc": LanguageCode.GRC,
+    "heb": LanguageCode.HE,
+}
+
+USFM_BOOKS: dict[str, tuple[str, str]] = {
+    "GEN": ("Genesis", "genesis"),
+    "EXO": ("Exodus", "exodus"),
+    "LEV": ("Leviticus", "leviticus"),
+    "NUM": ("Numbers", "numbers"),
+    "DEU": ("Deuteronomy", "deuteronomy"),
+    "JOS": ("Joshua", "joshua"),
+    "JDG": ("Judges", "judges"),
+    "RUT": ("Ruth", "ruth"),
+    "1SA": ("1 Samuel", "1samuel"),
+    "2SA": ("2 Samuel", "2samuel"),
+    "1KI": ("1 Kings", "1kings"),
+    "2KI": ("2 Kings", "2kings"),
+    "1CH": ("1 Chronicles", "1chronicles"),
+    "2CH": ("2 Chronicles", "2chronicles"),
+    "EZR": ("Ezra", "ezra"),
+    "NEH": ("Nehemiah", "nehemiah"),
+    "EST": ("Esther", "esther"),
+    "ESG": ("Esther", "esther"),
+    "JOB": ("Job", "job"),
+    "PSA": ("Psalm", "psalm"),
+    "PRO": ("Proverbs", "proverbs"),
+    "ECC": ("Ecclesiastes", "ecclesiastes"),
+    "SNG": ("Song of Solomon", "songofsolomon"),
+    "ISA": ("Isaiah", "isaiah"),
+    "JER": ("Jeremiah", "jeremiah"),
+    "LAM": ("Lamentations", "lamentations"),
+    "EZK": ("Ezekiel", "ezekiel"),
+    "DAN": ("Daniel", "daniel"),
+    "DAG": ("Daniel", "daniel"),
+    "HOS": ("Hosea", "hosea"),
+    "JOL": ("Joel", "joel"),
+    "AMO": ("Amos", "amos"),
+    "OBA": ("Obadiah", "obadiah"),
+    "JON": ("Jonah", "jonah"),
+    "MIC": ("Micah", "micah"),
+    "NAM": ("Nahum", "nahum"),
+    "HAB": ("Habakkuk", "habakkuk"),
+    "ZEP": ("Zephaniah", "zephaniah"),
+    "HAG": ("Haggai", "haggai"),
+    "ZEC": ("Zechariah", "zechariah"),
+    "MAL": ("Malachi", "malachi"),
+    "MAT": ("Matthew", "matthew"),
+    "MRK": ("Mark", "mark"),
+    "LUK": ("Luke", "luke"),
+    "JHN": ("John", "john"),
+    "ACT": ("Acts", "acts"),
+    "ROM": ("Romans", "romans"),
+    "1CO": ("1 Corinthians", "1corinthians"),
+    "2CO": ("2 Corinthians", "2corinthians"),
+    "GAL": ("Galatians", "galatians"),
+    "EPH": ("Ephesians", "ephesians"),
+    "PHP": ("Philippians", "philippians"),
+    "COL": ("Colossians", "colossians"),
+    "1TH": ("1 Thessalonians", "1thessalonians"),
+    "2TH": ("2 Thessalonians", "2thessalonians"),
+    "1TI": ("1 Timothy", "1timothy"),
+    "2TI": ("2 Timothy", "2timothy"),
+    "TIT": ("Titus", "titus"),
+    "PHM": ("Philemon", "philemon"),
+    "HEB": ("Hebrews", "hebrews"),
+    "JAS": ("James", "james"),
+    "1PE": ("1 Peter", "1peter"),
+    "2PE": ("2 Peter", "2peter"),
+    "1JN": ("1 John", "1john"),
+    "2JN": ("2 John", "2john"),
+    "3JN": ("3 John", "3john"),
+    "JUD": ("Jude", "jude"),
+    "REV": ("Revelation", "revelation"),
+    "TOB": ("Tobit", "tobit"),
+    "JDT": ("Judith", "judith"),
+    "WIS": ("Wisdom", "wisdom"),
+    "SIR": ("Sirach", "sirach"),
+    "BAR": ("Baruch", "baruch"),
+    "LJE": ("Letter of Jeremiah", "letterofjeremiah"),
+    "SUS": ("Susanna", "susanna"),
+    "BEL": ("Bel and the Dragon", "belandthedragon"),
+    "MAN": ("Prayer of Manasseh", "prayerofmanasseh"),
+    "1ES": ("1 Esdras", "1esdras"),
+    "2ES": ("2 Esdras", "2esdras"),
+    "1MA": ("1 Maccabees", "1maccabees"),
+    "2MA": ("2 Maccabees", "2maccabees"),
+    "3MA": ("3 Maccabees", "3maccabees"),
+    "4MA": ("4 Maccabees", "4maccabees"),
+}
+
 
 @dataclass(frozen=True)
 class LocalSourceLinks:
@@ -53,6 +146,7 @@ class LocalBookMetadata:
     book: BookData
     path: Path
     source_links: LocalSourceLinks
+    content_format: str = "json"
 
 
 @dataclass(frozen=True)
@@ -373,6 +467,75 @@ def _entries_from_chapters(
     return entries
 
 
+def _xml_text(element: ET.Element | None) -> str | None:
+    if element is None or element.text is None:
+        return None
+    value = element.text.strip()
+    return value or None
+
+
+def _parse_usx_entries(path: Path, book_title: str) -> dict[str, tuple[str, object]]:
+    root = ET.parse(path).getroot()
+    entries: dict[str, tuple[str, object]] = {}
+    current_reference: str | None = None
+    current_chapter: int | None = None
+    current_verse: int | None = None
+    text_parts: list[str] = []
+
+    def flush() -> None:
+        nonlocal current_reference, current_chapter, current_verse, text_parts
+        if current_reference is not None and current_chapter is not None:
+            assert current_verse is not None
+            text = re.sub(r"\s+", " ", "".join(text_parts)).strip()
+            if text:
+                key = normalize_reference_lookup_key(current_reference)
+                existing = entries.get(key)
+                if existing is not None and isinstance(existing[1], dict):
+                    existing_text = existing[1].get("text")
+                    if isinstance(existing_text, str):
+                        text = f"{existing_text} {text}"
+                entries[key] = (
+                    current_reference,
+                    {
+                        "chapter": current_chapter,
+                        "verse": current_verse,
+                        "text": text,
+                    },
+                )
+        current_reference = None
+        current_chapter = None
+        current_verse = None
+        text_parts = []
+
+    def walk(element: ET.Element) -> None:
+        nonlocal current_reference, current_chapter, current_verse
+        for child in element:
+            tag = child.tag.rsplit("}", 1)[-1]
+            if tag == "verse":
+                sid = child.get("sid")
+                if sid:
+                    flush()
+                    match = re.fullmatch(r"\S+\s+(\d+):(\d+)[a-z]?", sid)
+                    if match is not None:
+                        current_chapter = int(match.group(1))
+                        current_verse = int(match.group(2))
+                        current_reference = (
+                            f"{book_title} {current_chapter}:{current_verse}"
+                        )
+                elif child.get("eid"):
+                    flush()
+            elif tag not in {"figure", "note", "ref", "sidebar"}:
+                if current_reference is not None and child.text:
+                    text_parts.append(child.text)
+                walk(child)
+            if current_reference is not None and child.tail:
+                text_parts.append(child.tail)
+
+    walk(root)
+    flush()
+    return entries
+
+
 def format_local_passage_entry(
     reference: str,
     entry,
@@ -562,6 +725,111 @@ class LocalBibleClient:
             ),
         )
 
+    def _parse_dbl_bundle(
+        self, version_dir: Path
+    ) -> tuple[LocalVersionMetadata, list[LocalBookMetadata]] | None:
+        metadata_path = version_dir / "metadata.xml"
+        try:
+            root = ET.parse(metadata_path).getroot()
+        except (OSError, ET.ParseError) as exc:
+            logging.warning(
+                "Error loading DBL metadata file %s: %s", metadata_path, exc
+            )
+            return None
+
+        identification = root.find("identification")
+        language = root.find("language")
+        if identification is None or language is None:
+            logging.warning("Invalid DBL metadata file %s", metadata_path)
+            return None
+
+        local_code = _xml_text(identification.find("abbreviationLocal"))
+        standard_code = _xml_text(identification.find("abbreviation"))
+        local_name = _xml_text(identification.find("nameLocal"))
+        standard_name = _xml_text(identification.find("name"))
+        language_iso = _xml_text(language.find("iso"))
+        if not local_code or not (local_name or standard_name) or not language_iso:
+            logging.warning("Incomplete DBL metadata file %s", metadata_path)
+            return None
+
+        language_code = DBL_LANGUAGE_CODES.get(language_iso.lower())
+        if language_code is None:
+            try:
+                language_code = LanguageCode(language_iso.upper())
+            except ValueError:
+                logging.warning(
+                    "Unsupported DBL language %s in %s", language_iso, metadata_path
+                )
+                return None
+
+        code = local_code.upper()
+        version_aliases: tuple[str, ...] = (
+            (standard_code,) if standard_code and standard_code.upper() != code else ()
+        )
+        metadata = LocalVersionMetadata(
+            code=code,
+            name=local_name or standard_name or code,
+            language=language_code,
+            scripture_system=ScriptureSystemId.BIBLE,
+            aliases=version_aliases,
+        )
+
+        local_book_names: dict[str, tuple[str, ...]] = {}
+        for name_element in root.findall("./names/name"):
+            name_id = name_element.get("id", "")
+            if not name_id.startswith("book-"):
+                continue
+            values = tuple(
+                value
+                for tag in ("abbr", "short", "long")
+                if (value := _xml_text(name_element.find(tag))) is not None
+            )
+            local_book_names[name_id[5:].upper()] = values
+
+        books: list[LocalBookMetadata] = []
+        for resource in root.findall("./manifest/resource"):
+            uri = resource.get("uri", "")
+            if not uri.lower().endswith(".usx"):
+                continue
+            path = version_dir / uri
+            if not path.is_file():
+                logging.warning("Missing DBL USX resource %s", path)
+                continue
+            usfm_code = path.stem.split("_", 1)[0].upper()
+            canonical = USFM_BOOKS.get(usfm_code)
+            if canonical is None:
+                logging.warning("Unsupported USFM book code %s in %s", usfm_code, path)
+                continue
+            title, slug = canonical
+            local_names = local_book_names.get(usfm_code, ())
+            book_aliases: tuple[str, ...] = tuple(
+                dict.fromkeys((title.lower(), usfm_code.lower(), *local_names))
+            )
+            book: BookData = {
+                "title": title,
+                "slug": slug,
+                "aliases": book_aliases,
+            }
+            display_title = local_names[-1] if local_names else None
+            if display_title and display_title.casefold() != title.casefold():
+                book["display_title"] = display_title
+            books.append(
+                LocalBookMetadata(
+                    version_code=code,
+                    book=book,
+                    path=path,
+                    source_links=LocalSourceLinks(None, ()),
+                    content_format="usx",
+                )
+            )
+
+        if not books:
+            logging.warning(
+                "DBL bundle %s contains no supported USX books", version_dir
+            )
+            return None
+        return metadata, books
+
     def _merge_books(
         self, metadata_entries: list[LocalBookMetadata]
     ) -> tuple[BookData, ...]:
@@ -610,6 +878,23 @@ class LocalBibleClient:
         ):
             version_path = version_dir / "version.json"
             if not version_path.exists():
+                metadata_path = version_dir / "metadata.xml"
+                if (
+                    not version_dir.name.startswith("text-")
+                    or not metadata_path.exists()
+                ):
+                    continue
+                bundle = self._parse_dbl_bundle(version_dir)
+                if bundle is None:
+                    continue
+                dbl_metadata, dbl_books = bundle
+                if dbl_metadata.code in self._version_metadata_by_code:
+                    logging.warning(
+                        "Duplicate offline version code %s", dbl_metadata.code
+                    )
+                    continue
+                self._version_metadata_by_code[dbl_metadata.code] = dbl_metadata
+                self._books_by_version[dbl_metadata.code] = dbl_books
                 continue
             try:
                 raw_version_data = json_loads(version_path.read_text(encoding="utf-8"))
@@ -619,21 +904,21 @@ class LocalBibleClient:
                 )
                 continue
 
-            metadata = self._parse_version_metadata(raw_version_data)
-            if metadata is None:
+            json_metadata = self._parse_version_metadata(raw_version_data)
+            if json_metadata is None:
                 logging.warning(
                     "Invalid offline version metadata file %s", version_path
                 )
                 continue
-            if version_dir.name.upper() != metadata.code:
+            if version_dir.name.upper() != json_metadata.code:
                 logging.warning(
                     "Offline version directory %s does not match code %s",
                     version_dir,
-                    metadata.code,
+                    json_metadata.code,
                 )
                 continue
 
-            self._version_metadata_by_code[metadata.code] = metadata
+            self._version_metadata_by_code[json_metadata.code] = json_metadata
             books_dir = version_dir / "books"
             if not books_dir.exists():
                 continue
@@ -644,7 +929,9 @@ class LocalBibleClient:
                     logging.warning("Error loading offline book file %s: %s", path, exc)
                     continue
 
-                book = self._parse_book_metadata(path, raw_book_data, metadata.code)
+                book = self._parse_book_metadata(
+                    path, raw_book_data, json_metadata.code
+                )
                 if book is None:
                     logging.warning("Invalid offline book metadata file %s", path)
                     continue
@@ -654,7 +941,7 @@ class LocalBibleClient:
             if not book_metadata:
                 continue
             try:
-                books = self._merge_books(book_metadata)
+                registered_books = self._merge_books(book_metadata)
             except ValueError as exc:
                 logging.warning("%s", exc)
                 continue
@@ -662,15 +949,17 @@ class LocalBibleClient:
             LOCAL_SOURCE_URLS[version_code] = {
                 book.book["slug"]: book.source_links for book in book_metadata
             }
-            register_runtime_books(books, version_metadata.scripture_system)
-            register_runtime_book_slugs(tuple(book["slug"] for book in books))
+            register_runtime_books(registered_books, version_metadata.scripture_system)
+            register_runtime_book_slugs(
+                tuple(book["slug"] for book in registered_books)
+            )
             register_runtime_version(
                 version_metadata.scripture_system,
                 version_metadata.language,
                 Version.local(
                     version_metadata.name,
                     version_metadata.code,
-                    frozenset(book["slug"] for book in books),
+                    frozenset(book["slug"] for book in registered_books),
                     aliases=version_metadata.aliases,
                 ),
             )
@@ -684,6 +973,17 @@ class LocalBibleClient:
 
         normalized_entries: dict[str, tuple[str, object]] = {}
         for book in books:
+            if book.content_format == "usx":
+                try:
+                    normalized_entries.update(
+                        _parse_usx_entries(book.path, book.book["title"])
+                    )
+                except (OSError, ET.ParseError) as exc:
+                    logging.warning(
+                        "Error loading offline USX file %s: %s", book.path, exc
+                    )
+                    return None
+                continue
             try:
                 raw_data = json_loads(book.path.read_text(encoding="utf-8"))
             except (OSError, json.JSONDecodeError) as exc:
