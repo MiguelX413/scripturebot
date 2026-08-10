@@ -16,6 +16,15 @@ dependencies = [
 rate-limiter = [
     "python-telegram-bot[rate-limiter]",
 ]
+http2 = [
+    "python-telegram-bot[http2]",
+]
+socks = [
+    "python-telegram-bot[socks]",
+]
+webhooks = [
+    "python-telegram-bot[webhooks]",
+]
 orjson = [
     "orjson~=3.11.3",
 ]

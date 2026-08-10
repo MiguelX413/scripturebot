@@ -1,0 +1,66 @@
+import unittest
+from unittest.mock import patch
+
+from config import load_config
+
+
+class ConfigTests(unittest.TestCase):
+    def load_with(self, values: dict[str, str | None]):
+        return patch(
+            "config.load_secret",
+            side_effect=lambda name, default=None: values.get(name, default),
+        )
+
+    def test_transport_defaults_preserve_polling_and_http_1(self):
+        with self.load_with({"TOKEN": "token"}):
+            config = load_config()
+
+        self.assertEqual("1.1", config.telegram_http_version)
+        self.assertIsNone(config.socks_proxy_url)
+        self.assertIsNone(config.socks_get_updates_proxy_url)
+        self.assertIsNone(config.webhook_url)
+
+    def test_get_updates_proxy_defaults_to_general_proxy(self):
+        with self.load_with(
+            {"TOKEN": "token", "SOCKS_PROXY_URL": "socks5://localhost:1080"}
+        ):
+            config = load_config()
+
+        self.assertEqual("socks5://localhost:1080", config.socks_proxy_url)
+        self.assertEqual("socks5://localhost:1080", config.socks_get_updates_proxy_url)
+
+    def test_transport_overrides_are_loaded(self):
+        with self.load_with(
+            {
+                "TOKEN": "token",
+                "TELEGRAM_HTTP_VERSION": "2",
+                "SOCKS_PROXY_URL": "socks5://api:1080",
+                "SOCKS_GET_UPDATES_PROXY_URL": "socks5://updates:1080",
+                "WEBHOOK_URL": "https://example.com/bot",
+                "WEBHOOK_LISTEN": "0.0.0.0",
+                "WEBHOOK_PORT": "8443",
+                "WEBHOOK_PATH": "/bot/",
+                "WEBHOOK_SECRET_TOKEN": "secret",
+            }
+        ):
+            config = load_config()
+
+        self.assertEqual("2", config.telegram_http_version)
+        self.assertEqual("socks5://api:1080", config.socks_proxy_url)
+        self.assertEqual("socks5://updates:1080", config.socks_get_updates_proxy_url)
+        self.assertEqual("https://example.com/bot", config.webhook_url)
+        self.assertEqual("0.0.0.0", config.webhook_listen)
+        self.assertEqual(8443, config.webhook_port)
+        self.assertEqual("bot", config.webhook_path)
+        self.assertEqual("secret", config.webhook_secret_token)
+
+    def test_invalid_http_version_is_rejected(self):
+        with (
+            self.load_with({"TOKEN": "token", "TELEGRAM_HTTP_VERSION": "3"}),
+            self.assertRaisesRegex(ValueError, "TELEGRAM_HTTP_VERSION"),
+        ):
+            load_config()
+
+
+if __name__ == "__main__":
+    unittest.main()

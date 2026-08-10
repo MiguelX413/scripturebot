@@ -1,6 +1,7 @@
 import os
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Literal, cast
 
 
 @dataclass(frozen=True)
@@ -13,6 +14,14 @@ class BotConfig:
     qf_client_id: str | None
     qf_client_secret: str | None
     qf_env: str | None
+    telegram_http_version: Literal["1.1", "2"] = "1.1"
+    socks_proxy_url: str | None = None
+    socks_get_updates_proxy_url: str | None = None
+    webhook_url: str | None = None
+    webhook_listen: str = "127.0.0.1"
+    webhook_port: int = 8080
+    webhook_path: str = "telegram"
+    webhook_secret_token: str | None = None
 
 
 def load_secret(name: str, default: str | None = None) -> str | None:
@@ -47,6 +56,13 @@ def _parse_admin_ids(raw_value: object) -> frozenset[int]:
     raise TypeError("ADMIN_IDS must be a comma-separated string or an iterable of IDs.")
 
 
+def _telegram_http_version() -> Literal["1.1", "2"]:
+    value = load_secret("TELEGRAM_HTTP_VERSION", "1.1") or "1.1"
+    if value not in {"1.1", "2"}:
+        raise ValueError('TELEGRAM_HTTP_VERSION must be "1.1" or "2".')
+    return cast(Literal["1.1", "2"], value)
+
+
 def load_config() -> BotConfig:
     token = load_secret("TOKEN")
     if not token:
@@ -61,6 +77,7 @@ def load_config() -> BotConfig:
         "yes",
         "on",
     }
+    socks_proxy_url = load_secret("SOCKS_PROXY_URL")
     return BotConfig(
         token=token,
         admin_ids=admin_ids,
@@ -70,4 +87,14 @@ def load_config() -> BotConfig:
         qf_client_id=load_secret("QF_CLIENT_ID"),
         qf_client_secret=load_secret("QF_CLIENT_SECRET"),
         qf_env=load_secret("QF_ENV"),
+        telegram_http_version=_telegram_http_version(),
+        socks_proxy_url=socks_proxy_url,
+        socks_get_updates_proxy_url=(
+            load_secret("SOCKS_GET_UPDATES_PROXY_URL") or socks_proxy_url
+        ),
+        webhook_url=load_secret("WEBHOOK_URL"),
+        webhook_listen=load_secret("WEBHOOK_LISTEN", "127.0.0.1") or "127.0.0.1",
+        webhook_port=int(load_secret("WEBHOOK_PORT", "8080") or "8080"),
+        webhook_path=(load_secret("WEBHOOK_PATH", "telegram") or "telegram").strip("/"),
+        webhook_secret_token=load_secret("WEBHOOK_SECRET_TOKEN"),
     )

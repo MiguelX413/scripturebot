@@ -1,5 +1,6 @@
 import logging
 from importlib.util import find_spec
+from typing import Literal
 
 from telegram import Update
 from telegram.ext import (
@@ -14,7 +15,7 @@ from telegram.ext import (
     filters,
 )
 
-from config import load_config
+from config import BotConfig, load_config
 from handlers import (
     botfamily_verification_command,
     cancel_conversation,
@@ -105,16 +106,23 @@ async def close_http_client(application: Application) -> None:
         await client.close()
 
 
-def build_application() -> Application:
-    config = load_config()
+def build_application(config: BotConfig | None = None) -> Application:
+    config = config or load_config()
     persistence = PicklePersistence(filepath=str(PERSISTENCE_FILE))
-    application_builder = (
-        ApplicationBuilder()
-        .token(config.token)
-        .rate_limiter(AIORateLimiter(max_retries=1))
-        if find_spec("aiolimiter") is not None
-        else ApplicationBuilder().token(config.token)
+    application_builder = ApplicationBuilder().token(config.token)
+    if find_spec("aiolimiter") is not None:
+        application_builder.rate_limiter(AIORateLimiter(max_retries=1))
+    http_version: Literal["1.1", "2"] = (
+        "2"
+        if config.telegram_http_version == "2" and find_spec("h2") is not None
+        else "1.1"
     )
+    application_builder.http_version(http_version)
+    application_builder.get_updates_http_version(http_version)
+    if config.socks_proxy_url and find_spec("socksio") is not None:
+        application_builder.proxy(config.socks_proxy_url)
+    if config.socks_get_updates_proxy_url and find_spec("socksio") is not None:
+        application_builder.get_updates_proxy(config.socks_get_updates_proxy_url)
     application = (
         application_builder.persistence(persistence)
         .post_init(initialize_runtime_services)
@@ -216,7 +224,19 @@ def main() -> int:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s - %(message)s",
     )
-    logging.info("Starting scripturebot via python-telegram-bot polling")
-    application = build_application()
-    application.run_polling(allowed_updates=Update.ALL_TYPES)
+    config = load_config()
+    application = build_application(config)
+    if config.webhook_url and find_spec("tornado") is not None:
+        logging.info("Starting scripturebot via python-telegram-bot webhook")
+        application.run_webhook(
+            listen=config.webhook_listen,
+            port=config.webhook_port,
+            url_path=config.webhook_path,
+            webhook_url=config.webhook_url,
+            secret_token=config.webhook_secret_token,
+            allowed_updates=Update.ALL_TYPES,
+        )
+    else:
+        logging.info("Starting scripturebot via python-telegram-bot polling")
+        application.run_polling(allowed_updates=Update.ALL_TYPES)
     return 0

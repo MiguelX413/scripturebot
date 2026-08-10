@@ -10,6 +10,25 @@ TOKEN = "your-telegram-bot-token"
 ADMIN_IDS = {123456789, 987654321}
 BOTFAMILY_HASH = ""
 OFFLINE_ONLY = "false"
+
+# Telegram transport. HTTP/1.1 remains the more robust default; use "2" only
+# after installing the project's "http2" extra.
+TELEGRAM_HTTP_VERSION = "1.1"
+
+# Optional SOCKS proxy URLs. Install the project's "socks" extra before use.
+# Credentials may be included, for example: socks5://user:password@host:1080
+SOCKS_PROXY_URL = ""
+# Leave empty to reuse SOCKS_PROXY_URL for the long-polling connection.
+SOCKS_GET_UPDATES_PROXY_URL = ""
+
+# Set WEBHOOK_URL to switch from polling to webhook delivery. Install the
+# project's "webhooks" extra first. The public URL should include WEBHOOK_PATH.
+WEBHOOK_URL = ""
+WEBHOOK_LISTEN = "127.0.0.1"
+WEBHOOK_PORT = "8080"
+WEBHOOK_PATH = "telegram"
+WEBHOOK_SECRET_TOKEN = ""
+
 # Qurʾān backend selector: "auto", "qf", or "alquran_cloud".
 QURAN_BACKEND = "auto"
 # Quran Foundation Content API client ID.
