@@ -11,6 +11,7 @@ from quran import (
 from services.http import HttpService, httpx
 from services.quran_common import (
     build_inline_result,
+    build_quran_passage_result,
     build_quran_passage_text,
     extract_formatted_ayahs,
 )
@@ -73,12 +74,7 @@ def format_quran_reference(
     return _format_quran_reference(parsed_reference, version)
 
 
-def _extract_formatted_ayahs(
-    payload: dict[str, Any],
-    *,
-    start_ayah: int | None = None,
-    end_ayah: int | None = None,
-) -> list[str]:
+def _extract_ayahs(payload: dict[str, Any]) -> list[dict[str, object]]:
     data = payload.get("data")
     if not isinstance(data, dict):
         return []
@@ -86,12 +82,7 @@ def _extract_formatted_ayahs(
     ayahs = data.get("ayahs")
     if not isinstance(ayahs, list) or not ayahs:
         return []
-    return extract_formatted_ayahs(
-        ayahs,
-        start_ayah=start_ayah,
-        end_ayah=end_ayah,
-        text_getter=lambda ayah: str(ayah.get("text") or "").strip(),
-    )
+    return [ayah for ayah in ayahs if isinstance(ayah, dict)]
 
 
 def parse_surah_payload(
@@ -101,10 +92,11 @@ def parse_surah_payload(
     reference: QuranReference,
     inline_details: bool = False,
 ) -> str | InlinePassageResult:
-    formatted_ayahs = _extract_formatted_ayahs(
-        payload,
+    formatted_ayahs = extract_formatted_ayahs(
+        _extract_ayahs(payload),
         start_ayah=reference.start_ayah,
         end_ayah=reference.end_ayah,
+        text_getter=lambda ayah: str(ayah.get("text") or "").strip(),
     )
     if not formatted_ayahs:
         return EMPTY
@@ -169,33 +161,17 @@ class AlQuranCloudClient(HttpService):
             logging.warning("No AlQuran Cloud edition configured for %s", version)
             return None
 
-        surah_sections: list[tuple[int, list[str]]] = []
-        for surah in range(reference.start_surah, reference.end_surah + 1):
+        async def fetch_surah(
+            surah: int, start_ayah: int | None, end_ayah: int | None
+        ) -> list[dict[str, object]] | None:
             payload = await self._fetch_surah_payload(surah, edition_id)
-            if payload is None:
-                return None
+            return None if payload is None else _extract_ayahs(payload)
 
-            start_ayah = (
-                reference.start_ayah if surah == reference.start_surah else None
-            )
-            end_ayah = reference.end_ayah if surah == reference.end_surah else None
-            formatted_ayahs = _extract_formatted_ayahs(
-                payload,
-                start_ayah=start_ayah,
-                end_ayah=end_ayah,
-            )
-            if not formatted_ayahs:
-                return EMPTY
-            surah_sections.append((surah, formatted_ayahs))
-
-        final_text = build_quran_passage_text(reference, version, surah_sections)
-        if final_text == EMPTY:
-            return EMPTY
-        if not inline_details:
-            return final_text
-        return build_inline_result(
-            final_text,
-            reference=reference,
-            version=version,
+        return await build_quran_passage_result(
+            reference,
+            version,
+            inline_details,
+            fetch_surah=fetch_surah,
+            text_getter=lambda ayah: str(ayah.get("text") or "").strip(),
             header_url=build_quran_passage_url(reference, version),
         )

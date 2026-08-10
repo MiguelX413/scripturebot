@@ -1,5 +1,6 @@
 import html
 import re
+from collections.abc import Awaitable, Callable
 
 from parsing import format_numbered_verse_text
 from quran import (
@@ -14,6 +15,12 @@ from state import EMPTY, InlinePassageResult
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 FOOTNOTE_SUP_RE = re.compile(r"<sup\b[^>]*>.*?</sup>", re.IGNORECASE | re.DOTALL)
 
+type QuranVerse = dict[str, object]
+type QuranSurahFetcher = Callable[
+    [int, int | None, int | None], Awaitable[list[QuranVerse] | None]
+]
+type QuranTextGetter = Callable[[QuranVerse], str]
+
 
 def clean_quran_translation_text(text: str) -> str:
     without_footnotes = FOOTNOTE_SUP_RE.sub("", text)
@@ -22,11 +29,11 @@ def clean_quran_translation_text(text: str) -> str:
 
 
 def extract_formatted_ayahs(
-    verses: list[dict[str, object]],
+    verses: list[QuranVerse],
     *,
     start_ayah: int | None = None,
     end_ayah: int | None = None,
-    text_getter,
+    text_getter: QuranTextGetter,
 ) -> list[str]:
     formatted_ayahs: list[str] = []
     for verse in verses:
@@ -84,5 +91,42 @@ def build_inline_result(
         final_text,
         result_id=f"quran/{format_quran_machine_reference(reference)}/{version}",
         title=format_quran_reference(reference, version),
+        header_url=header_url,
+    )
+
+
+async def build_quran_passage_result(
+    reference: QuranReference,
+    version: str,
+    inline_details: bool,
+    *,
+    fetch_surah: QuranSurahFetcher,
+    text_getter: QuranTextGetter,
+    header_url: str | None,
+) -> str | InlinePassageResult | None:
+    surah_sections: list[tuple[int, list[str]]] = []
+    for surah in range(reference.start_surah, reference.end_surah + 1):
+        start_ayah = reference.start_ayah if surah == reference.start_surah else None
+        end_ayah = reference.end_ayah if surah == reference.end_surah else None
+        verses = await fetch_surah(surah, start_ayah, end_ayah)
+        if verses is None:
+            return None
+        formatted_ayahs = extract_formatted_ayahs(
+            verses,
+            start_ayah=start_ayah,
+            end_ayah=end_ayah,
+            text_getter=text_getter,
+        )
+        if not formatted_ayahs:
+            return EMPTY
+        surah_sections.append((surah, formatted_ayahs))
+
+    final_text = build_quran_passage_text(reference, version, surah_sections)
+    if final_text == EMPTY or not inline_details:
+        return final_text
+    return build_inline_result(
+        final_text,
+        reference=reference,
+        version=version,
         header_url=header_url,
     )

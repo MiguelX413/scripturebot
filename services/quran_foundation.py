@@ -6,10 +6,8 @@ from quran import parse_quran_reference
 from services.alquran_cloud import AlQuranCloudClient, build_quran_passage_url
 from services.http import HttpService, httpx
 from services.quran_common import (
-    build_inline_result,
-    build_quran_passage_text,
+    build_quran_passage_result,
     clean_quran_translation_text,
-    extract_formatted_ayahs,
 )
 from state import (
     DEFAULT_QURAN_VERSION,
@@ -416,46 +414,31 @@ class QuranFoundationClient(HttpService):
         if reference is None:
             return EMPTY
 
-        surah_sections: list[tuple[int, list[str]]] = []
         translation_hints = get_qf_translation_hints(version)
         text_getter = (
             _extract_translation_text if translation_hints else _extract_arabic_text
         )
-        for surah in range(reference.start_surah, reference.end_surah + 1):
-            start_ayah = (
-                reference.start_ayah if surah == reference.start_surah else None
-            )
-            end_ayah = reference.end_ayah if surah == reference.end_surah else None
-            verses = await self._fetch_surah_verses(
+
+        async def fetch_surah(
+            surah: int, start_ayah: int | None, end_ayah: int | None
+        ) -> list[dict[str, object]] | None:
+            return await self._fetch_surah_verses(
                 surah,
                 version,
                 start_ayah=start_ayah,
                 end_ayah=end_ayah,
             )
-            if verses is None:
-                if self._fallback_client is None:
-                    return None
-                return await self._fallback_client.get_passage(
-                    passage, version, inline_details=inline_details
-                )
-            formatted_ayahs = extract_formatted_ayahs(
-                verses,
-                start_ayah=start_ayah,
-                end_ayah=end_ayah,
-                text_getter=text_getter,
-            )
-            if not formatted_ayahs:
-                return EMPTY
-            surah_sections.append((surah, formatted_ayahs))
 
-        final_text = build_quran_passage_text(reference, version, surah_sections)
-        if final_text == EMPTY:
-            return EMPTY
-        if not inline_details:
-            return final_text
-        return build_inline_result(
-            final_text,
-            reference=reference,
-            version=version,
+        result = await build_quran_passage_result(
+            reference,
+            version,
+            inline_details,
+            fetch_surah=fetch_surah,
+            text_getter=text_getter,
             header_url=build_quran_passage_url(reference, version),
+        )
+        if result is not None or self._fallback_client is None:
+            return result
+        return await self._fallback_client.get_passage(
+            passage, version, inline_details=inline_details
         )

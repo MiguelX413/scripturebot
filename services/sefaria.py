@@ -1,6 +1,6 @@
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from urllib.parse import quote
 
 from parsing import (
@@ -19,8 +19,6 @@ from versions import SefariaVersionConfig, get_sefaria_version_config
 
 SEFARIA_API_BASE_URL = "https://www.sefaria.org/api/v3/texts"
 SEFARIA_V1_API_BASE_URL = "https://www.sefaria.org/api/texts"
-SEFARIA_V1_HE_FIELD_VERSIONS = frozenset({"NEUHAUSEN1914"})
-SEFARIA_V1_TEXT_FIELD_VERSIONS = frozenset({"FERRARA"})
 SEFARIA_HEBREW_SOURCE_VERSIONS = frozenset({"ONQELOS", "RASAG"})
 SEFARIA_INDEX_TEMPLATE_BY_VERSION = {
     "ONQELOS": "Onkelos {book}",
@@ -187,18 +185,18 @@ class SefariaClient(HttpService):
             return None
 
         normalized_passage = normalize_sefaria_passage_reference(passage, version)
-        if version.upper() in SEFARIA_V1_HE_FIELD_VERSIONS:
-            return await self._get_v1_he_passage(
+        v1_config = {
+            "NEUHAUSEN1914": ("vhe", parse_v1_he_passage_payload),
+            "FERRARA": ("ven", parse_v1_text_passage_payload),
+        }.get(version.upper())
+        if v1_config is not None:
+            version_field, payload_parser = v1_config
+            return await self._get_v1_passage(
                 normalized_passage,
                 version,
                 version_query,
-                inline_details=inline_details,
-            )
-        if version.upper() in SEFARIA_V1_TEXT_FIELD_VERSIONS:
-            return await self._get_v1_text_passage(
-                normalized_passage,
-                version,
-                version_query,
+                version_field,
+                payload_parser,
                 inline_details=inline_details,
             )
 
@@ -233,18 +231,20 @@ class SefariaClient(HttpService):
             payload, version=version, inline_details=inline_details
         )
 
-    async def _get_v1_he_passage(
+    async def _get_v1_passage(
         self,
         normalized_passage: str,
         version: str,
         version_query: str,
+        version_field: str,
+        payload_parser: Callable[[dict, str, bool], str | InlinePassageResult],
         *,
         inline_details: bool,
     ) -> str | InlinePassageResult | None:
         _, version_title = version_query.split("|", 1)
         url = f"{SEFARIA_V1_API_BASE_URL}/{quote(normalized_passage, safe='')}"
         params: dict[str, str | int] = {
-            "vhe": version_title,
+            version_field: version_title,
             "context": 0,
             "commentary": 0,
             "pad": 1,
@@ -272,52 +272,7 @@ class SefariaClient(HttpService):
                 payload["error"],
             )
             return None
-        return parse_v1_he_passage_payload(
-            payload, version=version, inline_details=inline_details
-        )
-
-    async def _get_v1_text_passage(
-        self,
-        normalized_passage: str,
-        version: str,
-        version_query: str,
-        *,
-        inline_details: bool,
-    ) -> str | InlinePassageResult | None:
-        _, version_title = version_query.split("|", 1)
-        url = f"{SEFARIA_V1_API_BASE_URL}/{quote(normalized_passage, safe='')}"
-        params: dict[str, str | int] = {
-            "ven": version_title,
-            "context": 0,
-            "commentary": 0,
-            "pad": 1,
-            "fallbackOnDefaultVersion": 0,
-        }
-        try:
-            response = await self._client.get(url, params=params)
-            response.raise_for_status()
-        except httpx.HTTPError as exc:
-            logging.warning(
-                "Error fetching %s from Sefaria v1 with %s: %s",
-                normalized_passage,
-                version_title,
-                exc,
-            )
-            return None
-
-        payload = response.json()
-        if payload.get("error"):
-            logging.warning(
-                "Sefaria v1 error for %s/%s via %s: %s",
-                normalized_passage,
-                version,
-                version_title,
-                payload["error"],
-            )
-            return None
-        return parse_v1_text_passage_payload(
-            payload, version=version, inline_details=inline_details
-        )
+        return payload_parser(payload, version, inline_details)
 
 
 def _to_version_query(configured_value: str) -> str:
