@@ -303,11 +303,14 @@ class ParsingTests(unittest.TestCase):
         version, passage, explicit = parse_get_request("/getabc John 3:16", "NIV")
         self.assertEqual((None, None, False), (version, passage, explicit))
 
-    def test_parse_get_treats_non_version_tail_as_part_of_reference(self):
+    def test_parse_get_reports_unknown_version_after_complete_reference(self):
         version, passage, explicit = parse_get_request("/get John 3:16 earth", "NIV")
         self.assertEqual(
-            ((("NIV",),), "John 3:16 earth", False), (version, passage, explicit)
+            ((("EARTH",),), "John 3:16", True), (version, passage, explicit)
         )
+
+        version, passage, explicit = parse_get_request("/get Matthew 1 TR", "NIV")
+        self.assertEqual(((("TR",),), "Matthew 1", True), (version, passage, explicit))
 
     def test_parse_get_rejects_non_get_commands(self):
         version, passage, explicit = parse_get_request("/search John 3:16", "NIV")
@@ -332,6 +335,12 @@ class ParsingTests(unittest.TestCase):
             "Matthew 3 TKʿ", "NIV"
         )
         self.assertEqual(((("TKA",),), "Matthew 3", True), (version, passage, explicit))
+
+    def test_parse_reference_version_query_reports_unknown_version(self):
+        version, passage, explicit = parse_reference_version_query(
+            "Matthew 1 TR", "NIV"
+        )
+        self.assertEqual(((("TR",),), "Matthew 1", True), (version, passage, explicit))
 
     def test_parse_version_selection_supports_fallbacks_and_parallels(self):
         self.assertEqual(

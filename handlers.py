@@ -1400,15 +1400,11 @@ async def handle_inline_query(
         )
         return
 
-    words = query.split()
-    selection = parse_version_selection(words[-1]) if len(words) > 1 else None
-    if selection is not None:
-        passage = " ".join(words[:-1])
-        explicit_version = True
-    else:
-        passage = query
+    selection, passage, explicit_version = parse_reference_version_query(
+        query, default_version
+    )
+    if not explicit_version:
         selection = get_passage_default_version(context, passage)
-        explicit_version = False
 
     selection = resolve_version_selection(
         selection, passage, explicit_version=explicit_version

@@ -842,6 +842,44 @@ def parse_version_selection(token: str) -> VersionSelection | None:
     return tuple(selection)
 
 
+def _parse_unavailable_version_selection(token: str) -> VersionSelection | None:
+    groups = token.split("&")
+    if not groups or any(not group for group in groups):
+        return None
+
+    selection: list[VersionFallback] = []
+    for group in groups:
+        candidates = group.split(",")
+        if not candidates or any(not candidate for candidate in candidates):
+            return None
+        selection.append(
+            tuple(
+                resolve_version_code(candidate) or candidate.upper()
+                for candidate in candidates
+            )
+        )
+    return tuple(selection)
+
+
+def _is_complete_passage_reference(text: str) -> bool:
+    if parse_quran_reference(text) is not None:
+        return True
+
+    normalized = canonicalize_reference(text)
+    book_name = extract_leading_book_name(normalized.lower())
+    if book_name is None or find_requested_book(normalized) is None:
+        return False
+
+    reference = normalized[len(book_name) :].strip()
+    return (
+        re.fullmatch(
+            r"(?:\d+(?::\d+)?|:\d+)(?:[–-](?:(?:\d+):)?\d+)?",
+            reference,
+        )
+        is not None
+    )
+
+
 def format_version_selection(selection: VersionSelection) -> str:
     return " & ".join(" → ".join(group) for group in selection)
 
@@ -857,6 +895,12 @@ def parse_reference_version_query(
     selection = parse_version_selection(words[-1]) if len(words) > 1 else None
     if selection is not None:
         return selection, " ".join(words[:-1]).strip(), True
+
+    passage = " ".join(words[:-1]).strip()
+    if len(words) > 1 and _is_complete_passage_reference(passage):
+        unavailable_selection = _parse_unavailable_version_selection(words[-1])
+        if unavailable_selection is not None:
+            return unavailable_selection, passage, True
 
     return coerce_version_selection(default_version), normalized, False
 
@@ -1204,6 +1248,14 @@ def parse_get_request(
         selection = parsed_selection
         arguments = arguments[:-1]
         explicit_version = True
+    elif len(arguments) > 1:
+        candidate_passage = " ".join(arguments[:-1]).strip()
+        if _is_complete_passage_reference(candidate_passage):
+            unavailable_selection = _parse_unavailable_version_selection(arguments[-1])
+            if unavailable_selection is not None:
+                selection = unavailable_selection
+                arguments = arguments[:-1]
+                explicit_version = True
 
     passage = " ".join(arguments).strip()
     if not passage:
