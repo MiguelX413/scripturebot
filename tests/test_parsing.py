@@ -74,6 +74,16 @@ class ParsingTests(unittest.TestCase):
         self.assertLessEqual(len(chunks[0][0]), TELEGRAM_MESSAGE_LIMIT)
         self.assertLessEqual(len(chunks[1][0]), TELEGRAM_MESSAGE_LIMIT)
 
+    def test_format_passage_chunks_retries_overflowing_line_in_next_chunk(self):
+        lines = ["a" * 2000, "b" * 2000, "c" * 200, "d" * 200]
+        chunks = format_passage_chunks(f"Genesis 1 LXXUP\n\n{'\n'.join(lines)}")
+
+        self.assertEqual(2, len(chunks))
+        self.assertIn(lines[0], chunks[0][0])
+        self.assertIn(lines[1], chunks[0][0])
+        self.assertIn(lines[2], chunks[1][0])
+        self.assertIn(lines[3], chunks[1][0])
+
     def test_format_passage_chunks_uses_each_chunks_verse_range_in_header(self):
         first_paragraph = f"¹ {'x' * 2500}"
         second_paragraph = f"² {'x' * 2500}"

@@ -655,6 +655,14 @@ def format_passage_chunks(
                     next_chunk_display_context = current_chunk[2]
                 line_buffer = []
 
+                line_text, line_entities, line_end_context = make_chunk(
+                    line.strip(), include_overall_header=False
+                )
+                if len(line_text) <= TELEGRAM_MESSAGE_LIMIT:
+                    line_buffer.append(line)
+                    current_chunk = (line_text, line_entities, line_end_context)
+                    continue
+
             remaining = line.strip()
             available = TELEGRAM_MESSAGE_LIMIT - len(header) - 1
             while remaining:
