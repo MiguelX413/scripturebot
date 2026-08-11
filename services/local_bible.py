@@ -872,10 +872,7 @@ class LocalBibleClient:
             version_path = version_dir / "version.json"
             if not version_path.exists():
                 metadata_path = version_dir / "metadata.xml"
-                if (
-                    not version_dir.name.startswith("text-")
-                    or not metadata_path.exists()
-                ):
+                if not metadata_path.exists():
                     continue
                 bundle = self._parse_dbl_bundle(version_dir)
                 if bundle is None:

@@ -35,7 +35,7 @@ class LocalBibleTests(unittest.IsolatedAsyncioTestCase):
     async def test_local_client_reads_dbl_usx_bundle_directly(self):
         with tempfile.TemporaryDirectory() as tmp_dir:
             base_path = Path(tmp_dir)
-            bundle = base_path / "text-synthetic-123"
+            bundle = base_path / "Greek-Test-Version"
             usx_dir = bundle / "release" / "USX_1"
             usx_dir.mkdir(parents=True)
             (bundle / "metadata.xml").write_text(
