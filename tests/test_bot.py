@@ -1,10 +1,55 @@
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from telegram import Update
+from telegram.error import BadRequest, TimedOut
 
-from bot import main
+from bot import initialize_runtime_services, main
+from services.http import PASSAGE_CLIENTS_KEY
+from versions import VersionProvider
+
+
+class BotCommandMenuTests(unittest.IsolatedAsyncioTestCase):
+    async def test_startup_continues_when_command_menu_registration_fails(self):
+        for error in (TimedOut(), BadRequest("Menu update failed")):
+            with self.subTest(error=type(error).__name__):
+                application = SimpleNamespace(
+                    bot=SimpleNamespace(set_my_commands=AsyncMock(side_effect=error)),
+                    bot_data={PASSAGE_CLIENTS_KEY: {VersionProvider.QURAN: Mock()}},
+                )
+                with (
+                    patch("bot.load_config"),
+                    patch("bot.configure_runtime_services"),
+                    patch("bot.unregister_runtime_version"),
+                    self.assertLogs(level="WARNING") as logs,
+                ):
+                    await initialize_runtime_services(application)
+
+                application.bot.set_my_commands.assert_awaited_once()
+                self.assertIn("Could not update the command menu", logs.output[0])
+
+    async def test_startup_registers_public_command_menu(self):
+        application = SimpleNamespace(
+            bot=SimpleNamespace(set_my_commands=AsyncMock()),
+            bot_data={PASSAGE_CLIENTS_KEY: {VersionProvider.QURAN: Mock()}},
+        )
+        with (
+            patch("bot.load_config"),
+            patch("bot.configure_runtime_services"),
+            patch("bot.unregister_runtime_version"),
+        ):
+            await initialize_runtime_services(application)
+
+        application.bot.set_my_commands.assert_awaited_once()
+        commands = application.bot.set_my_commands.call_args.args[0]
+        names = {command.command for command in commands}
+        self.assertIn("get", names)
+        self.assertIn("setdefault", names)
+        self.assertNotIn("shutdown", names)
+        self.assertNotIn("stats", names)
+        self.assertNotIn("botfamily_verification_code", names)
+        self.assertEqual(len(commands), len(names))
 
 
 class BotStartupTests(unittest.TestCase):

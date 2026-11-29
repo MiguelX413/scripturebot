@@ -2,7 +2,8 @@ import logging
 from importlib.util import find_spec
 from typing import Literal
 
-from telegram import Update
+from telegram import BotCommand, Update
+from telegram.error import TelegramError
 from telegram.ext import (
     AIORateLimiter,
     Application,
@@ -109,6 +110,24 @@ async def initialize_runtime_services(application: Application) -> None:
     else:
         for _, version in QURAN_FOUNDATION_RUNTIME_VERSIONS:
             unregister_runtime_version(ScriptureSystemId.QURAN, version.code)
+
+    try:
+        await application.bot.set_my_commands(
+            [
+                BotCommand("get", "Look up a scripture passage"),
+                BotCommand("search", "Search the Bible by keyword"),
+                BotCommand("more", "Show more search results"),
+                BotCommand("setdefault", "Choose your default versions"),
+                BotCommand("settings", "View your settings"),
+                BotCommand("linkembeds", "Turn link previews on or off"),
+                BotCommand("cancel", "Cancel the current request"),
+                BotCommand("help", "Show help and examples"),
+                BotCommand("version", "Show the bot version"),
+                BotCommand("start", "Get started"),
+            ]
+        )
+    except TelegramError as exc:
+        logging.warning("Could not update the command menu: %s", exc)
 
 
 async def close_http_client(application: Application) -> None:
