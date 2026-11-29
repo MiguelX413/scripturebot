@@ -265,6 +265,23 @@ class ParsingTests(unittest.TestCase):
             ((("NIV",),), "John 3:16", False), (version, passage, explicit)
         )
 
+    def test_get_and_reference_queries_parse_selections_consistently(self):
+        for query in (
+            "Matthew 1 TR",
+            "John 3:16",
+            "1 cor 13:4-7 NLT",
+            "John 3 NIV,NRSVue&TR",
+            "John 3 TR,NIV",
+            "Quran 2:255 ṢI",
+            "1 Nephi 3:7 LDSENG",
+            "John 3:16 in the beginning",
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(
+                    parse_reference_version_query(query, "NIV"),
+                    parse_get_request(f"/get {query}", "NIV"),
+                )
+
     def test_parse_get_uses_trailing_version(self):
         version, passage, explicit = parse_get_request("/get 1 cor 13:4-7 NLT", "NIV")
         self.assertEqual(

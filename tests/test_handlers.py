@@ -16,6 +16,7 @@ from handlers import (
     count_passage_result_messages,
     enforce_request_throttle,
     fetch_passage,
+    fetch_version_group,
     get_request_throttle_retry_after,
     record_request_timestamp,
     reply_with_passage_result,
@@ -28,16 +29,23 @@ from versions import VersionProvider
 
 
 class HandlerGuardrailTests(unittest.TestCase):
+    def test_inline_unknown_version_explains_which_version_is_unavailable(self):
+        result = build_inline_unavailable_result("Matthew", "Matthew 1", ("TR",))
+
+        self.assertEqual("Unavailable version: TR", result.title)
+        self.assertEqual("TR isn't an available version.", result.description)
+        self.assertEqual(result.description, result.input_message_content.message_text)
+
     def test_inline_unavailable_result_inserts_an_error(self):
         result = build_inline_unavailable_result(
-            "Genesis 51:1", "Genesis 51:1", ("GRCTR",)
+            "Genesis 51:1", "Genesis 51:1", ("NIV",)
         )
 
-        self.assertEqual("Genesis 51:1 unavailable in GRCTR", result.title)
-        self.assertEqual("Genesis 51:1 is not available in GRCTR.", result.description)
+        self.assertEqual("Genesis 51:1 unavailable in NIV", result.title)
+        self.assertEqual("Genesis 51:1 is not available in NIV.", result.description)
         assert isinstance(result.input_message_content, InputTextMessageContent)
         self.assertEqual(
-            "Genesis 51:1 is not available in GRCTR.",
+            "Genesis 51:1 is not available in NIV.",
             result.input_message_content.message_text,
         )
 
@@ -149,6 +157,41 @@ class HandlerGuardrailTests(unittest.TestCase):
 
 
 class PassageBackendTests(unittest.IsolatedAsyncioTestCase):
+    async def test_unknown_fallback_candidate_does_not_block_available_version(self):
+        with patch(
+            "handlers.fetch_passage", new=AsyncMock(return_value="Matthew 1 NIV")
+        ) as fetch:
+            result = await fetch_version_group(
+                cast(Any, SimpleNamespace()), "Matthew 1", ("TR", "NIV")
+            )
+
+        self.assertEqual(("NIV", "Matthew 1 NIV"), result)
+        fetch.assert_awaited_once_with(
+            cast(Any, SimpleNamespace()), "Matthew 1", "NIV", inline_details=False
+        )
+
+    async def test_unknown_version_reports_error_without_fetching(self):
+        message = SimpleNamespace(reply_text=AsyncMock())
+        with (
+            patch("handlers.require_message", return_value=message),
+            patch("handlers.send_typing", new=AsyncMock()),
+            patch("handlers.fetch_version_group", new=AsyncMock()) as fetch,
+        ):
+            await reply_with_passage_result(
+                cast(Any, SimpleNamespace()),
+                cast(Any, SimpleNamespace()),
+                "Matthew 1",
+                (("TR",),),
+                "Miguel",
+                analytics_surface="get",
+                explicit_version=True,
+            )
+
+        fetch.assert_not_awaited()
+        message.reply_text.assert_awaited_once_with(
+            "TR isn't an available version.", reply_markup=None
+        )
+
     async def test_explicit_version_reports_missing_book_during_silent_lookup(self):
         message = SimpleNamespace(reply_text=AsyncMock())
 
@@ -164,7 +207,7 @@ class PassageBackendTests(unittest.IsolatedAsyncioTestCase):
                 cast(Any, SimpleNamespace()),
                 cast(Any, SimpleNamespace()),
                 "Genesis 1",
-                (("GRCTR",),),
+                (("TR1894",),),
                 "Miguel",
                 analytics_surface="quick_lookup",
                 explicit_version=True,
@@ -172,7 +215,7 @@ class PassageBackendTests(unittest.IsolatedAsyncioTestCase):
             )
 
         message.reply_text.assert_awaited_once_with(
-            "Sorry Miguel, Genesis is not available in GRCTR.", reply_markup=None
+            "Sorry Miguel, Genesis is not available in TR1894.", reply_markup=None
         )
 
     async def test_explicit_version_reports_missing_chapter_or_verse(self):
@@ -191,14 +234,14 @@ class PassageBackendTests(unittest.IsolatedAsyncioTestCase):
                 cast(Any, SimpleNamespace()),
                 cast(Any, SimpleNamespace()),
                 "John 999:1",
-                (("GRCTR",),),
+                (("NIV",),),
                 "Miguel",
                 analytics_surface="get",
                 explicit_version=True,
             )
 
         message.reply_text.assert_awaited_once_with(
-            "Sorry Miguel, John 999:1 is not available in GRCTR.", reply_markup=None
+            "Sorry Miguel, John 999:1 is not available in NIV.", reply_markup=None
         )
 
     async def test_local_version_does_not_fall_back_to_bible_gateway(self):

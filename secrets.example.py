@@ -4,7 +4,7 @@
 TOKEN = "your-telegram-bot-token"
 
 # Optional
-# Telegram user IDs allowed to run admin-only commands like /shutdown and /reload.
+# Telegram user IDs allowed to run /shutdown and /stats.
 # In secrets.py, you may use a Python collection like {123456789, 987654321}.
 # Environment variables should still use a comma-separated string.
 ADMIN_IDS = {123456789, 987654321}

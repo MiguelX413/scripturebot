@@ -1241,27 +1241,10 @@ def parse_get_request(
     if selection is not None:
         return selection, None, True
 
-    selection = coerce_version_selection(default_version)
-    explicit_version = False
-    parsed_selection = parse_version_selection(arguments[-1])
-    if parsed_selection is not None:
-        selection = parsed_selection
-        arguments = arguments[:-1]
-        explicit_version = True
-    elif len(arguments) > 1:
-        candidate_passage = " ".join(arguments[:-1]).strip()
-        if _is_complete_passage_reference(candidate_passage):
-            unavailable_selection = _parse_unavailable_version_selection(arguments[-1])
-            if unavailable_selection is not None:
-                selection = unavailable_selection
-                arguments = arguments[:-1]
-                explicit_version = True
-
-    passage = " ".join(arguments).strip()
-    if not passage:
-        return selection, None, explicit_version
-
-    return selection, passage, explicit_version
+    selection, passage, explicit_version = parse_reference_version_query(
+        " ".join(arguments), default_version
+    )
+    return selection, passage or None, explicit_version
 
 
 def other_version(current_version: str) -> str:

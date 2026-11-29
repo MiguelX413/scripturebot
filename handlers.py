@@ -96,6 +96,7 @@ from versions import (
     get_scripture_system,
     get_sefaria_version_config,
     get_version_system,
+    resolve_version_code,
 )
 
 MAX_PASSAGE_RESPONSE_MESSAGES = 4
@@ -150,6 +151,12 @@ def build_inline_result_id(result_ids: Sequence[str]) -> str:
 def format_passage_unavailable_message(
     subject: str, candidates: tuple[str, ...], display_name: str | None = None
 ) -> str:
+    if candidates and all(
+        resolve_version_code(version) is None for version in candidates
+    ):
+        if len(candidates) == 1:
+            return f"{candidates[0]} isn't an available version."
+        return f"These versions aren't available: {', '.join(candidates)}."
     prefix = f"Sorry {display_name}, " if display_name else ""
     versions = format_version_selection((candidates,))
     return f"{prefix}{subject} is not available in {versions}."
@@ -162,7 +169,11 @@ def build_inline_unavailable_result(
     versions = format_version_selection((candidates,))
     return InlineQueryResultArticle(
         id=build_inline_result_id((f"unavailable/{passage}/{versions}",)),
-        title=f"{subject} unavailable in {versions}",
+        title=(
+            f"{subject} unavailable in {versions}"
+            if any(resolve_version_code(version) is not None for version in candidates)
+            else f"Unavailable version: {versions}"
+        ),
         description=message,
         input_message_content=InputTextMessageContent(message),
     )
