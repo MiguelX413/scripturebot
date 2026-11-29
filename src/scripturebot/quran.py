@@ -2,7 +2,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from versions import get_version, resolve_version_code
+from scripturebot.versions import get_version, resolve_version_code
 
 QURAN_SCRIPTURE_NAME = "Qurʾān"
 QURAN_REFERENCE_SEPARATOR = "–"

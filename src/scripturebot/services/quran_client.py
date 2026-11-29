@@ -1,6 +1,6 @@
-from config import BotConfig
-from services.alquran_cloud import AlQuranCloudClient
-from services.quran_foundation import QuranFoundationClient
+from scripturebot.config import BotConfig
+from scripturebot.services.alquran_cloud import AlQuranCloudClient
+from scripturebot.services.quran_foundation import QuranFoundationClient
 
 
 def create_quran_client(config: BotConfig):

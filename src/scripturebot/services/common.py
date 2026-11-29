@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 
-from state import InlinePassageResult
+from scripturebot.state import InlinePassageResult
 
 
 def build_inline_passage_result(

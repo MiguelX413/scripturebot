@@ -1,15 +1,15 @@
 import unittest
 
-from quran import format_quran_machine_reference, quran_surah_display_name
-from services.alquran_cloud import (
+from scripturebot.quran import format_quran_machine_reference, quran_surah_display_name
+from scripturebot.services.alquran_cloud import (
     ALQURAN_CLOUD_EDITION_IDS,
     build_quran_passage_url,
     format_quran_reference,
     parse_quran_reference,
     parse_surah_payload,
 )
-from state import EMPTY, InlinePassageResult
-from versions import (
+from scripturebot.state import EMPTY, InlinePassageResult
+from scripturebot.versions import (
     QURAN_FOUNDATION_RUNTIME_VERSIONS,
     ScriptureSystemId,
     register_runtime_version,

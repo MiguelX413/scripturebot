@@ -1,6 +1,6 @@
 import unittest
 
-from versions import (
+from scripturebot.versions import (
     VERSION_SUPPORTED_BOOK_SLUGS,
     LanguageCode,
     ScriptureSystemId,

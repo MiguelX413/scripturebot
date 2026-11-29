@@ -1,6 +1,6 @@
 import unittest
 
-from services.sefaria import (
+from scripturebot.services.sefaria import (
     build_sefaria_passage_url,
     normalize_sefaria_passage_reference,
     parse_passage_payload,
@@ -8,8 +8,8 @@ from services.sefaria import (
     parse_v1_text_passage_payload,
     resolve_sefaria_version_query,
 )
-from state import EMPTY, InlinePassageResult
-from versions import get_sefaria_version_config
+from scripturebot.state import EMPTY, InlinePassageResult
+from scripturebot.versions import get_sefaria_version_config
 
 PASSAGE_PAYLOAD = {
     "ref": "Genesis 1:1-2",

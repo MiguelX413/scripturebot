@@ -17,8 +17,12 @@ and enter your Telegram bot token. Environment variables take precedence.
 Then start the bot:
 
 ```sh
-uv run python scripturebot.py
+uv run scripturebot
 ```
+
+You can also run `uv run python -m scripturebot`. Start it from the repository
+root so it uses the existing `secrets.py`, `offline/`, and runtime data files.
+Installed copies use the directory you launch them from for these files.
 
 The bot uses long polling by default. For webhooks, install the `webhooks`
 extra and set `WEBHOOK_URL`; see `secrets.example.py` for the listen address,
@@ -116,6 +120,8 @@ uv run python -m unittest discover -s tests
 
 Commit `uv.lock` when updating dependencies so installations stay reproducible.
 
-`bot.py` wires up Telegram handlers; `handlers.py` handles requests and replies.
-`parsing.py` parses references and formats messages, `versions.py` defines the
-catalog, and `services/` contains provider clients. Import tools live in `tools/`.
+Application code lives in `src/scripturebot/`. Within the package, `bot.py`
+wires up Telegram handlers, `handlers.py` handles requests and replies,
+`parsing.py` parses references and formats messages, and `versions.py` defines
+the catalog. Provider clients live in `services/` and import tools in `tools/`.
+Tests live in the top-level `tests/` directory.

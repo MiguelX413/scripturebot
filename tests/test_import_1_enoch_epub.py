@@ -1,6 +1,6 @@
 import unittest
 
-from tools.import_1_enoch_epub import (
+from scripturebot.tools.import_1_enoch_epub import (
     build_chapters,
     extract_text_from_html,
     source_url_for_chapter,

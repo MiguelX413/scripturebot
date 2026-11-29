@@ -1,6 +1,6 @@
 import unittest
 
-from tools.import_nets_epub import (
+from scripturebot.tools.import_nets_epub import (
     ExtractedWork,
     WorkSpec,
     book_payload,

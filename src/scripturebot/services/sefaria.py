@@ -3,19 +3,19 @@ import re
 from collections.abc import Callable, Iterable
 from urllib.parse import quote
 
-from parsing import (
+from scripturebot.parsing import (
     build_passage_header,
     find_requested_book,
     format_numbered_verse_text,
 )
-from services.common import build_passage_result
-from services.http import HttpService, httpx
-from state import (
+from scripturebot.services.common import build_passage_result
+from scripturebot.services.http import HttpService, httpx
+from scripturebot.state import (
     DEFAULT_BIBLE_VERSION,
     EMPTY,
     InlinePassageResult,
 )
-from versions import SefariaVersionConfig, get_sefaria_version_config
+from scripturebot.versions import SefariaVersionConfig, get_sefaria_version_config
 
 SEFARIA_API_BASE_URL = "https://www.sefaria.org/api/v3/texts"
 SEFARIA_V1_API_BASE_URL = "https://www.sefaria.org/api/texts"

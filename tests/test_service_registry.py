@@ -1,11 +1,11 @@
 import unittest
 from types import SimpleNamespace
 
-from bot import close_http_client
-from handlers import fetch_passage, fetch_search_results
-from services.http import PASSAGE_CLIENTS_KEY
-from state import EMPTY
-from versions import VersionProvider
+from scripturebot.bot import close_http_client
+from scripturebot.handlers import fetch_passage, fetch_search_results
+from scripturebot.services.http import PASSAGE_CLIENTS_KEY
+from scripturebot.state import EMPTY
+from scripturebot.versions import VersionProvider
 
 
 class FakeClient:

@@ -1,26 +1,30 @@
 import logging
 from typing import Any
 
-from quran import (
+from scripturebot.quran import (
     QuranReference,
     parse_quran_reference,
 )
-from quran import (
+from scripturebot.quran import (
     format_quran_reference as _format_quran_reference,
 )
-from services.http import HttpService, httpx
-from services.quran_common import (
+from scripturebot.services.http import HttpService, httpx
+from scripturebot.services.quran_common import (
     build_inline_result,
     build_quran_passage_result,
     build_quran_passage_text,
     extract_formatted_ayahs,
 )
-from state import (
+from scripturebot.state import (
     DEFAULT_QURAN_VERSION,
     EMPTY,
     InlinePassageResult,
 )
-from versions import ALL_VERSIONS, get_alquran_cloud_edition_id, get_qf_translation_id
+from scripturebot.versions import (
+    ALL_VERSIONS,
+    get_alquran_cloud_edition_id,
+    get_qf_translation_id,
+)
 
 ALQURAN_CLOUD_API_BASE_URL = "https://api.alquran.cloud/v1"
 QURAN_PUBLIC_BASE_URL = "https://quran.com"

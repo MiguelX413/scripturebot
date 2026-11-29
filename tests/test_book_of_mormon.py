@@ -1,6 +1,6 @@
 import unittest
 
-from services.lds_scriptures import (
+from scripturebot.services.lds_scriptures import (
     LDS_BOOK_BY_ALIAS,
     LdsReference,
     build_lds_passage_url,
@@ -8,7 +8,7 @@ from services.lds_scriptures import (
     parse_lds_reference,
     parse_passage_html,
 )
-from state import EMPTY, InlinePassageResult
+from scripturebot.state import EMPTY, InlinePassageResult
 
 SAMPLE_HTML = """
 <html>

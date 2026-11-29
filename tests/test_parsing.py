@@ -1,6 +1,6 @@
 import unittest
 
-from parsing import (
+from scripturebot.parsing import (
     TELEGRAM_MESSAGE_LIMIT,
     batch_parallel_passage_entities,
     build_passage_from_ref,
@@ -29,7 +29,7 @@ from parsing import (
     version_supports_book_slug,
     version_supports_passage,
 )
-from versions import VERSION_CATALOG, ScriptureSystemId, get_version_system
+from scripturebot.versions import VERSION_CATALOG, ScriptureSystemId, get_version_system
 
 
 class ParsingTests(unittest.TestCase):

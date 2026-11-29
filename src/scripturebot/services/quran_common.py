@@ -2,15 +2,15 @@ import html
 import re
 from collections.abc import Awaitable, Callable
 
-from parsing import format_numbered_verse_text
-from quran import (
+from scripturebot.parsing import format_numbered_verse_text
+from scripturebot.quran import (
     QuranReference,
     format_quran_machine_reference,
     format_quran_reference,
     quran_surah_display_name,
 )
-from services.common import build_inline_passage_result
-from state import EMPTY, InlinePassageResult
+from scripturebot.services.common import build_inline_passage_result
+from scripturebot.state import EMPTY, InlinePassageResult
 
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 FOOTNOTE_SUP_RE = re.compile(r"<sup\b[^>]*>.*?</sup>", re.IGNORECASE | re.DOTALL)

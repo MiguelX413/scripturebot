@@ -6,7 +6,7 @@ from zipfile import ZipFile
 
 from bs4 import BeautifulSoup, Tag
 
-from json_compat import dumps as json_dumps
+from scripturebot.json_compat import dumps as json_dumps
 
 VERSE_TOKEN = "<<<VERSE:{number}>>>"
 VERSE_TOKEN_PATTERN = re.compile(r"<<<VERSE:(\d+)>>>")
@@ -667,7 +667,7 @@ def import_epub(epub_path: Path, offline_dir: Path) -> tuple[int, int]:
 def main() -> int:
     if len(sys.argv) != 3:
         print(
-            "Usage: python -m tools.import_nets_epub <input.epub> <offline-dir>",
+            "Usage: import-nets <input.epub> <offline-dir>",
             file=sys.stderr,
         )
         return 2

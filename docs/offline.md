@@ -27,8 +27,8 @@ Book files declare `title`, `slug`, `aliases`, optional `display_title` and
 Import a source EPUB into `offline/`:
 
 ```sh
-uv run python -m tools.import_1_enoch_epub <input.epub> offline
-uv run python -m tools.import_nets_epub <input.epub> offline
+uv run import-1-enoch <input.epub> offline
+uv run import-nets <input.epub> offline
 ```
 
 The Hermeneia importer creates `HERM`; the NETS importer creates `NETS`. Both
@@ -41,13 +41,13 @@ Download and import the latest
 [Text-Fabric dataset](https://doi.org/10.5281/zenodo.7734632):
 
 ```sh
-uv run python -m tools.import_samaritan_pentateuch offline
+uv run import-samaritan-pentateuch offline
 ```
 
 Or supply a downloaded directory or ZIP:
 
 ```sh
-uv run python -m tools.import_samaritan_pentateuch <dataset-directory-or-zip> offline
+uv run import-samaritan-pentateuch <dataset-directory-or-zip> offline
 ```
 
 This creates `SP` for Samaritan script and `SPSQUARE` (alias `SPSQ`) for Square

@@ -1,9 +1,9 @@
 import unittest
 
-from config import BotConfig
-from services.quran_client import create_quran_client
-from services.quran_common import clean_quran_translation_text
-from services.quran_foundation import _resolve_qf_env
+from scripturebot.config import BotConfig
+from scripturebot.services.quran_client import create_quran_client
+from scripturebot.services.quran_common import clean_quran_translation_text
+from scripturebot.services.quran_foundation import _resolve_qf_env
 
 
 class QuranBackendTests(unittest.TestCase):

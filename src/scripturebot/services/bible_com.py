@@ -7,16 +7,16 @@ from html import unescape
 import httpx
 from bs4 import BeautifulSoup
 
-from json_compat import loads as json_loads
-from parsing import (
+from scripturebot.json_compat import loads as json_loads
+from scripturebot.parsing import (
     build_passage_header,
     find_requested_book,
     format_numbered_verse_text,
     superscript_leading_verse_numbers,
 )
-from services.common import build_passage_result
-from services.http import HttpService
-from state import (
+from scripturebot.services.common import build_passage_result
+from scripturebot.services.http import HttpService
+from scripturebot.state import (
     DEFAULT_BIBLE_VERSION,
     EMPTY,
     InlinePassageResult,

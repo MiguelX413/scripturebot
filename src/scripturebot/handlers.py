@@ -27,9 +27,9 @@ from telegram.constants import ChatAction, MessageEntityType
 from telegram.error import TelegramError
 from telegram.ext import CallbackContext, ContextTypes, ConversationHandler
 
-from analytics import ANALYTICS_KEY, LocalAnalytics
-from config import BotConfig
-from parsing import (
+from scripturebot.analytics import ANALYTICS_KEY, LocalAnalytics
+from scripturebot.config import BotConfig
+from scripturebot.parsing import (
     VersionSelection,
     batch_parallel_passage_entities,
     build_bot_handle,
@@ -52,15 +52,22 @@ from parsing import (
     resolve_auto_version,
     version_supports_passage,
 )
-from quran import QuranReference
-from services.alquran_cloud import build_quran_passage_url
-from services.bible_com import build_bible_com_passage_url
-from services.bible_gateway import build_bible_gateway_passage_url
-from services.http import PASSAGE_CLIENTS_KEY, PassageClientRegistry, SearchClient
-from services.lds_scriptures import build_lds_passage_url
-from services.local_bible import get_local_passage_url
-from services.sefaria import build_sefaria_passage_url, resolve_sefaria_version_query
-from state import (
+from scripturebot.quran import QuranReference
+from scripturebot.services.alquran_cloud import build_quran_passage_url
+from scripturebot.services.bible_com import build_bible_com_passage_url
+from scripturebot.services.bible_gateway import build_bible_gateway_passage_url
+from scripturebot.services.http import (
+    PASSAGE_CLIENTS_KEY,
+    PassageClientRegistry,
+    SearchClient,
+)
+from scripturebot.services.lds_scriptures import build_lds_passage_url
+from scripturebot.services.local_bible import get_local_passage_url
+from scripturebot.services.sefaria import (
+    build_sefaria_passage_url,
+    resolve_sefaria_version_query,
+)
+from scripturebot.state import (
     BACK_TO_COLLECTIONS,
     BACK_TO_LANGUAGES,
     CHAT_LINK_EMBEDS_ENABLED_KEY,
@@ -87,7 +94,7 @@ from state import (
     InlinePassageResult,
     SearchState,
 )
-from versions import (
+from scripturebot.versions import (
     VERSION_CATALOG,
     VERSION_LOOKUP,
     ScriptureSystemId,

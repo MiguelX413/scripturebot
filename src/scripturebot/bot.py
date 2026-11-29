@@ -16,9 +16,9 @@ from telegram.ext import (
     filters,
 )
 
-from analytics import ANALYTICS_KEY, LocalAnalytics
-from config import BotConfig, load_config
-from handlers import (
+from scripturebot.analytics import ANALYTICS_KEY, LocalAnalytics
+from scripturebot.config import BotConfig, load_config
+from scripturebot.handlers import (
     botfamily_verification_command,
     cancel_conversation,
     error_handler,
@@ -45,15 +45,15 @@ from handlers import (
     track_command,
     version_command,
 )
-from services.bible_com import BibleComClient
-from services.bible_gateway import BibleGatewayClient
-from services.http import PASSAGE_CLIENTS_KEY, PassageClientRegistry
-from services.lds_scriptures import LdsScripturesClient
-from services.local_bible import LocalBibleClient
-from services.quran_client import create_quran_client
-from services.quran_foundation import QuranFoundationClient
-from services.sefaria import SefariaClient
-from state import (
+from scripturebot.services.bible_com import BibleComClient
+from scripturebot.services.bible_gateway import BibleGatewayClient
+from scripturebot.services.http import PASSAGE_CLIENTS_KEY, PassageClientRegistry
+from scripturebot.services.lds_scriptures import LdsScripturesClient
+from scripturebot.services.local_bible import LocalBibleClient
+from scripturebot.services.quran_client import create_quran_client
+from scripturebot.services.quran_foundation import QuranFoundationClient
+from scripturebot.services.sefaria import SefariaClient
+from scripturebot.state import (
     GET_PASSAGE_STATE,
     PERSISTENCE_FILE,
     SEARCH_STATE,
@@ -61,7 +61,7 @@ from state import (
     SETDEFAULT_LANGUAGE_STATE,
     SETDEFAULT_VERSION_STATE,
 )
-from versions import (
+from scripturebot.versions import (
     BOOKS,
     QURAN_FOUNDATION_RUNTIME_VERSIONS,
     ScriptureSystemId,

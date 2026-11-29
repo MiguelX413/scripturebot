@@ -8,8 +8,8 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 from zipfile import BadZipFile, ZipFile
 
-from json_compat import dumps as json_dumps
-from json_compat import loads as json_loads
+from scripturebot.json_compat import dumps as json_dumps
+from scripturebot.json_compat import loads as json_loads
 
 SOURCE_URL = "https://doi.org/10.5281/zenodo.7734632"
 ZENODO_RECORD_API_ROOT = "https://zenodo.org/api/records"
@@ -324,9 +324,7 @@ def download_latest_dataset(destination: Path) -> DownloadedDataset:
         raise ValueError("Samaritan Pentateuch Zenodo record has no ZIP archive")
     archive = max(
         archives,
-        key=lambda entry: (
-            entry.get("size") if isinstance(entry.get("size"), int) else 0
-        ),
+        key=lambda entry: size if isinstance(size := entry.get("size"), int) else 0,
     )
     download_url = archive["links"]["self"]
     checksum = archive.get("checksum")
@@ -337,7 +335,8 @@ def download_latest_dataset(destination: Path) -> DownloadedDataset:
     )
     version = metadata.get("metadata", {}).get("version")
     version_label = version if isinstance(version, str) else "latest"
-    size = archive.get("size") if isinstance(archive.get("size"), int) else 0
+    raw_size = archive.get("size")
+    size = raw_size if isinstance(raw_size, int) else 0
     version_doi_url = metadata.get("doi_url")
     if not isinstance(version_doi_url, str) or not version_doi_url.startswith(
         "https://doi.org/"
@@ -467,7 +466,7 @@ def import_text_fabric(
 def main() -> int:
     if len(sys.argv) not in (2, 3):
         print(
-            "Usage: python -m tools.import_samaritan_pentateuch "
+            "Usage: import-samaritan-pentateuch "
             "[dataset-directory-or-zip] <offline-dir>",
             file=sys.stderr,
         )

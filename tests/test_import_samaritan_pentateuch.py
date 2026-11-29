@@ -7,8 +7,8 @@ from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from json_compat import loads as json_loads
-from tools.import_samaritan_pentateuch import (
+from scripturebot.json_compat import loads as json_loads
+from scripturebot.tools.import_samaritan_pentateuch import (
     DownloadedDataset,
     download_latest_dataset,
     extract_books,
@@ -133,7 +133,7 @@ class ImportSamaritanPentateuchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory_name:
             destination = Path(directory_name, "sp.zip")
             with patch(
-                "tools.import_samaritan_pentateuch.urlopen",
+                "scripturebot.tools.import_samaritan_pentateuch.urlopen",
                 side_effect=(
                     doi_response,
                     io.BytesIO(metadata),

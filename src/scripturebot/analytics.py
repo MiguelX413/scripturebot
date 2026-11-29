@@ -6,11 +6,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from json_compat import dumps as json_dumps
-from json_compat import loads as json_loads
+from scripturebot.json_compat import dumps as json_dumps
+from scripturebot.json_compat import loads as json_loads
 
 ANALYTICS_KEY = "local_analytics"
-ANALYTICS_FILE = Path(__file__).with_name("scripturebot-analytics.json")
+ANALYTICS_FILE = Path.cwd() / "scripturebot-analytics.json"
 _SCHEMA_VERSION = 1
 
 

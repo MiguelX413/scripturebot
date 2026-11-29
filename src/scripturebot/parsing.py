@@ -5,9 +5,13 @@ from typing import Any
 from telegram import MessageEntity
 from telegram.constants import MessageEntityType, MessageLimit
 
-from quran import QuranReference, format_quran_reference, parse_quran_reference
-from state import DEFAULT_BIBLE_VERSION, DEFAULT_VERSION_BY_SYSTEM
-from versions import (
+from scripturebot.quran import (
+    QuranReference,
+    format_quran_reference,
+    parse_quran_reference,
+)
+from scripturebot.state import DEFAULT_BIBLE_VERSION, DEFAULT_VERSION_BY_SYSTEM
+from scripturebot.versions import (
     APOCRYPHA_BOOK_DATA,
     BOOKS,
     LDS_STANDARD_WORKS_BOOK_DATA,

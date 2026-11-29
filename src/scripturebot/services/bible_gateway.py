@@ -2,10 +2,10 @@ from urllib.parse import quote
 
 from bs4 import BeautifulSoup
 
-from parsing import build_passage_header, ensure_text, to_sup
-from services.common import build_passage_result
-from services.http import HttpService
-from state import (
+from scripturebot.parsing import build_passage_header, ensure_text, to_sup
+from scripturebot.services.common import build_passage_result
+from scripturebot.services.http import HttpService
+from scripturebot.state import (
     DEFAULT_BIBLE_VERSION,
     EMPTY,
     MAX_SEARCH_RESULTS,

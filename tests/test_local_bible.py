@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from handlers import build_passage_header_url
-from parsing import (
+from scripturebot.handlers import build_passage_header_url
+from scripturebot.parsing import (
     get_version_provider,
     resolve_auto_version,
     resolve_version_code,
@@ -12,9 +12,12 @@ from parsing import (
     supported_versions_for_book_slug,
     version_supports_passage,
 )
-from services.local_bible import LocalBibleClient, format_local_passage_entry
-from state import EMPTY, InlinePassageResult
-from versions import ScriptureSystemId, get_version_system
+from scripturebot.services.local_bible import (
+    LocalBibleClient,
+    format_local_passage_entry,
+)
+from scripturebot.state import EMPTY, InlinePassageResult
+from scripturebot.versions import ScriptureSystemId, get_version_system
 
 
 def structured_chapter(

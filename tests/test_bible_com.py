@@ -3,7 +3,7 @@ import unittest
 
 import httpx
 
-from services.bible_com import (
+from scripturebot.services.bible_com import (
     BIBLE_COM_VERSION_IDS,
     BibleComClient,
     build_bible_com_passage_url,
@@ -375,7 +375,7 @@ class BibleComClientTests(unittest.IsolatedAsyncioTestCase):
 
         result = await client.get_passage("Matthew 3-4", "TMA")
 
-        from state import EMPTY
+        from scripturebot.state import EMPTY
 
         self.assertEqual(EMPTY, result)
 
@@ -496,7 +496,7 @@ class BibleComClientTests(unittest.IsolatedAsyncioTestCase):
 
         result = await client.get_passage("Matthew 3:1-2", "TMA")
 
-        from state import EMPTY
+        from scripturebot.state import EMPTY
 
         self.assertEqual(EMPTY, result)
 

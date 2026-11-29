@@ -3,13 +3,13 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from analytics import LocalAnalytics
+from scripturebot.analytics import LocalAnalytics
 
 
 class LocalAnalyticsTests(unittest.TestCase):
     def test_hashed_mode_records_per_user_without_storing_raw_ids(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "analytics.json"
+            path = Path(directory) / "scripturebot.analytics.json"
             analytics = LocalAnalytics(path, user_id_mode="hashed", hash_key="key")
 
             analytics.record_command(123456789, "get")
@@ -33,7 +33,7 @@ class LocalAnalyticsTests(unittest.TestCase):
 
     def test_raw_mode_stores_telegram_user_ids_directly(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "analytics.json"
+            path = Path(directory) / "scripturebot.analytics.json"
             analytics = LocalAnalytics(path, user_id_mode="raw")
 
             analytics.record_search(123456789, "success")
@@ -49,7 +49,7 @@ class LocalAnalyticsTests(unittest.TestCase):
     def test_unknown_user_report_is_empty(self):
         with tempfile.TemporaryDirectory() as directory:
             analytics = LocalAnalytics(
-                Path(directory) / "analytics.json",
+                Path(directory) / "scripturebot.analytics.json",
                 user_id_mode="hashed",
                 hash_key="key",
             )

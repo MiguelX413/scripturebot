@@ -6,12 +6,16 @@ favicon.ico
 # Python caches and virtual environments
 __pycache__/
 .venv/
+build/
+dist/
+*.egg-info/
 
 # Local IDE/project files
 .idea/
 
 # Local bot runtime state
 bot-state.pkl
+scripturebot-state.pkl
 scripturebot-analytics.json
 scripturebot-analytics.json.tmp
 

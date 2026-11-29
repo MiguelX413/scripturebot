@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, patch
 
 from telegram import InputTextMessageContent
 
-from analytics import ANALYTICS_KEY, LocalAnalytics
-from handlers import (
+from scripturebot.analytics import ANALYTICS_KEY, LocalAnalytics
+from scripturebot.handlers import (
     MAX_PASSAGE_RESPONSE_MESSAGES,
     REQUEST_THROTTLE_MIN_INTERVAL_SECONDS,
     REQUEST_THROTTLE_WINDOW_SECONDS,
@@ -23,9 +23,9 @@ from handlers import (
     stats_command,
     tracked_command_name,
 )
-from services.http import PASSAGE_CLIENTS_KEY
-from state import EMPTY
-from versions import VersionProvider
+from scripturebot.services.http import PASSAGE_CLIENTS_KEY
+from scripturebot.state import EMPTY
+from scripturebot.versions import VersionProvider
 
 
 class HandlerGuardrailTests(unittest.TestCase):
@@ -159,7 +159,8 @@ class HandlerGuardrailTests(unittest.TestCase):
 class PassageBackendTests(unittest.IsolatedAsyncioTestCase):
     async def test_unknown_fallback_candidate_does_not_block_available_version(self):
         with patch(
-            "handlers.fetch_passage", new=AsyncMock(return_value="Matthew 1 NIV")
+            "scripturebot.handlers.fetch_passage",
+            new=AsyncMock(return_value="Matthew 1 NIV"),
         ) as fetch:
             result = await fetch_version_group(
                 cast(Any, SimpleNamespace()), "Matthew 1", ("TR", "NIV")
@@ -173,9 +174,11 @@ class PassageBackendTests(unittest.IsolatedAsyncioTestCase):
     async def test_unknown_version_reports_error_without_fetching(self):
         message = SimpleNamespace(reply_text=AsyncMock())
         with (
-            patch("handlers.require_message", return_value=message),
-            patch("handlers.send_typing", new=AsyncMock()),
-            patch("handlers.fetch_version_group", new=AsyncMock()) as fetch,
+            patch("scripturebot.handlers.require_message", return_value=message),
+            patch("scripturebot.handlers.send_typing", new=AsyncMock()),
+            patch(
+                "scripturebot.handlers.fetch_version_group", new=AsyncMock()
+            ) as fetch,
         ):
             await reply_with_passage_result(
                 cast(Any, SimpleNamespace()),
@@ -196,10 +199,10 @@ class PassageBackendTests(unittest.IsolatedAsyncioTestCase):
         message = SimpleNamespace(reply_text=AsyncMock())
 
         with (
-            patch("handlers.require_message", return_value=message),
-            patch("handlers.send_typing", new=AsyncMock()),
+            patch("scripturebot.handlers.require_message", return_value=message),
+            patch("scripturebot.handlers.send_typing", new=AsyncMock()),
             patch(
-                "handlers.version_supports_passage",
+                "scripturebot.handlers.version_supports_passage",
                 return_value=(False, "Genesis"),
             ),
         ):
@@ -222,13 +225,16 @@ class PassageBackendTests(unittest.IsolatedAsyncioTestCase):
         message = SimpleNamespace(reply_text=AsyncMock())
 
         with (
-            patch("handlers.require_message", return_value=message),
-            patch("handlers.send_typing", new=AsyncMock()),
+            patch("scripturebot.handlers.require_message", return_value=message),
+            patch("scripturebot.handlers.send_typing", new=AsyncMock()),
             patch(
-                "handlers.version_supports_passage",
+                "scripturebot.handlers.version_supports_passage",
                 return_value=(True, "John"),
             ),
-            patch("handlers.fetch_version_group", new=AsyncMock(return_value=None)),
+            patch(
+                "scripturebot.handlers.fetch_version_group",
+                new=AsyncMock(return_value=None),
+            ),
         ):
             await reply_with_passage_result(
                 cast(Any, SimpleNamespace()),
@@ -262,7 +268,10 @@ class PassageBackendTests(unittest.IsolatedAsyncioTestCase):
             ),
         )
 
-        with patch("handlers.get_version_provider", return_value=VersionProvider.LOCAL):
+        with patch(
+            "scripturebot.handlers.get_version_provider",
+            return_value=VersionProvider.LOCAL,
+        ):
             result = await fetch_passage(context, "John 999:1", "GRCTR")
 
         self.assertEqual(EMPTY, result)
@@ -277,7 +286,7 @@ class StatsCommandTests(unittest.IsolatedAsyncioTestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             analytics = LocalAnalytics(
-                Path(directory) / "analytics.json",
+                Path(directory) / "scripturebot.analytics.json",
                 user_id_mode="hashed",
                 hash_key="key",
             )

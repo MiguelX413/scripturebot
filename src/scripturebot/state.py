@@ -1,3 +1,4 @@
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -12,7 +13,7 @@ DEFAULT_VERSION_BY_SYSTEM: dict[str, str | tuple[tuple[str, ...], ...]] = {
 EMPTY = "empty"
 MAX_SEARCH_RESULTS = 5
 REQUEST_TIMEOUT_SECONDS = 10
-PERSISTENCE_FILE = Path(__file__).with_name("scripturebot-state.pkl")
+PERSISTENCE_FILE = Path.cwd() / "scripturebot-state.pkl"
 
 (
     GET_PASSAGE_STATE,
@@ -57,3 +58,7 @@ class InlinePassageResult:
 class SearchState:
     term: str
     start: int = 0
+
+
+# Saved searches from the flat layout refer to state.SearchState.
+sys.modules.setdefault("state", sys.modules[__name__])

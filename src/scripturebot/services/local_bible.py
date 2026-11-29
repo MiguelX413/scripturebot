@@ -6,8 +6,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from json_compat import loads as json_loads
-from parsing import (
+from scripturebot.json_compat import loads as json_loads
+from scripturebot.parsing import (
     build_passage_header,
     find_requested_book,
     normalize_display_reference,
@@ -16,9 +16,9 @@ from parsing import (
     superscript_leading_verse_numbers,
     to_sup,
 )
-from services.common import build_passage_result
-from state import DEFAULT_BIBLE_VERSION, EMPTY, InlinePassageResult
-from versions import (
+from scripturebot.services.common import build_passage_result
+from scripturebot.state import DEFAULT_BIBLE_VERSION, EMPTY, InlinePassageResult
+from scripturebot.versions import (
     BookData,
     LanguageCode,
     ScriptureSystemId,
@@ -28,7 +28,7 @@ from versions import (
     register_runtime_version,
 )
 
-OFFLINE_BIBLES_PATH = Path(__file__).resolve().parent.parent / "offline"
+OFFLINE_BIBLES_PATH = Path.cwd() / "offline"
 
 USFM_BOOKS: dict[str, tuple[str, str]] = {
     "GEN": ("Genesis", "genesis"),

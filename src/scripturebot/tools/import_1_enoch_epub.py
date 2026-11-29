@@ -7,7 +7,7 @@ from zipfile import ZipFile
 
 from bs4 import BeautifulSoup
 
-from json_compat import dumps as json_dumps
+from scripturebot.json_compat import dumps as json_dumps
 
 EPUB_SECTION_FILES = (
     "OEBPS/chapter-001-chapter-1.html",
@@ -292,7 +292,7 @@ def book_payload(chapters: list[ChapterData | None]) -> dict[str, object]:
 def main() -> int:
     if len(sys.argv) != 3:
         print(
-            "Usage: python -m tools.import_1_enoch_epub <input.epub> <offline-dir>",
+            "Usage: import-1-enoch <input.epub> <offline-dir>",
             file=sys.stderr,
         )
         return 2

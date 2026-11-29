@@ -1,12 +1,12 @@
 import unittest
 
-from services.bible_gateway import (
+from scripturebot.services.bible_gateway import (
     build_bible_gateway_passage_url,
     normalize_block_text,
     parse_passage_html,
     parse_search_results_html,
 )
-from state import EMPTY, InlinePassageResult
+from scripturebot.state import EMPTY, InlinePassageResult
 
 PASSAGE_HTML = """
 <html>

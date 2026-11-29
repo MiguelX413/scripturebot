@@ -3,15 +3,18 @@ from dataclasses import dataclass
 
 from bs4 import BeautifulSoup
 
-from parsing import (
+from scripturebot.parsing import (
     build_passage_header,
     format_numbered_verse_text,
     normalize_display_reference,
 )
-from services.common import build_inline_passage_result, build_passage_result
-from services.http import HttpService
-from state import EMPTY, InlinePassageResult
-from versions import VERSION_SUPPORTED_BOOK_SLUGS, resolve_version_code
+from scripturebot.services.common import (
+    build_inline_passage_result,
+    build_passage_result,
+)
+from scripturebot.services.http import HttpService
+from scripturebot.state import EMPTY, InlinePassageResult
+from scripturebot.versions import VERSION_SUPPORTED_BOOK_SLUGS, resolve_version_code
 
 _LDS_SCRIPTURES_API_BASE_URL = "https://www.churchofjesuschrist.org/study/scriptures"
 _LDS_SCRIPTURES_PUBLIC_BASE_URL = "https://churchofjesuschrist.org/study/scriptures"

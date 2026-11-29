@@ -3,8 +3,8 @@ from typing import Protocol
 
 import httpx
 
-from state import REQUEST_TIMEOUT_SECONDS, InlinePassageResult
-from versions import VersionProvider
+from scripturebot.state import REQUEST_TIMEOUT_SECONDS, InlinePassageResult
+from scripturebot.versions import VersionProvider
 
 PASSAGE_CLIENTS_KEY = "passage_clients"
 

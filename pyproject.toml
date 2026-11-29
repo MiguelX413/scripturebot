@@ -38,7 +38,10 @@ speed = [
 ]
 
 [project.scripts]
-scripturebot = "scripturebot:main"
+scripturebot = "scripturebot.bot:main"
+import-1-enoch = "scripturebot.tools.import_1_enoch_epub:main"
+import-nets = "scripturebot.tools.import_nets_epub:main"
+import-samaritan-pentateuch = "scripturebot.tools.import_samaritan_pentateuch:main"
 
 [dependency-groups]
 dev = [
@@ -46,8 +49,12 @@ dev = [
     "ruff~=0.17.6",
 ]
 
-[tool.uv]
-package = false
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.ruff]
 target-version = "py314"
@@ -57,18 +64,7 @@ select = ["E", "F", "I", "UP"]
 
 [tool.mypy]
 python_version = "3.14"
-files = [
-    "analytics.py",
-    "scripturebot.py",
-    "bot.py",
-    "handlers.py",
-    "config.py",
-    "state.py",
-    "parsing.py",
-    "json_compat.py",
-    "versions.py",
-    "services",
-]
+files = ["src/scripturebot"]
 ignore_missing_imports = true
 check_untyped_defs = true
 warn_redundant_casts = true

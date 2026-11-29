@@ -1,13 +1,37 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
-from config import load_config
+from scripturebot.config import _local_secrets, load_config, load_secret
 
 
 class ConfigTests(unittest.TestCase):
+    def test_local_settings_load_from_launch_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            (path / "secrets.py").write_text('TOKEN = "test-token"\n')
+            _local_secrets.cache_clear()
+            self.addCleanup(_local_secrets.cache_clear)
+            with (
+                patch("scripturebot.config.Path.cwd", return_value=path),
+                patch.dict("os.environ", {}, clear=True),
+                patch.dict("sys.modules", {"secrets": object()}),
+            ):
+                self.assertEqual("test-token", load_secret("TOKEN"))
+                self.assertEqual("default", load_secret("MISSING", "default"))
+
+    def test_environment_setting_does_not_load_local_secrets(self):
+        with (
+            patch.dict("os.environ", {"TOKEN": "environment-token"}),
+            patch("scripturebot.config._local_secrets") as local_secrets,
+        ):
+            self.assertEqual("environment-token", load_secret("TOKEN"))
+        local_secrets.assert_not_called()
+
     def load_with(self, values: dict[str, str | None]):
         return patch(
-            "config.load_secret",
+            "scripturebot.config.load_secret",
             side_effect=lambda name, default=None: values.get(name, default),
         )
 

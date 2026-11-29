@@ -1,6 +1,10 @@
 import os
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import lru_cache
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
+from types import ModuleType
 from typing import Literal, cast
 
 
@@ -28,15 +32,24 @@ class BotConfig:
     webhook_secret_token: str | None = None
 
 
+@lru_cache(maxsize=1)
+def _local_secrets() -> ModuleType | None:
+    path = Path.cwd() / "secrets.py"
+    if not path.is_file():
+        return None
+    spec = spec_from_file_location("_scripturebot_secrets", path)
+    if spec is None or spec.loader is None:
+        return None
+    module = module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def load_secret(name: str, default: str | None = None) -> str | None:
     value = os.getenv(name)
     if value:
         return value
-    try:
-        import secrets as local_secrets
-    except ImportError:
-        return default
-    return getattr(local_secrets, name, default)
+    return getattr(_local_secrets(), name, default)
 
 
 def _parse_admin_ids(raw_value: object) -> frozenset[int]:

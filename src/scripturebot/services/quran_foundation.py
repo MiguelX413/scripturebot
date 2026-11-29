@@ -2,19 +2,22 @@ import logging
 import time
 import unicodedata
 
-from quran import parse_quran_reference
-from services.alquran_cloud import AlQuranCloudClient, build_quran_passage_url
-from services.http import HttpService, httpx
-from services.quran_common import (
+from scripturebot.quran import parse_quran_reference
+from scripturebot.services.alquran_cloud import (
+    AlQuranCloudClient,
+    build_quran_passage_url,
+)
+from scripturebot.services.http import HttpService, httpx
+from scripturebot.services.quran_common import (
     build_quran_passage_result,
     clean_quran_translation_text,
 )
-from state import (
+from scripturebot.state import (
     DEFAULT_QURAN_VERSION,
     EMPTY,
     InlinePassageResult,
 )
-from versions import get_qf_translation_hints, get_qf_translation_id
+from scripturebot.versions import get_qf_translation_hints, get_qf_translation_id
 
 AUTH_BASE_BY_ENV = {
     "prelive": "https://prelive-oauth2.quran.foundation",
